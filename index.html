@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paper Engine</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="engine/ui.css" data-part="ui.css">
+<style>
+body{overflow:auto;touch-action:auto;background:#f7f1e0 linear-gradient(#c9d6e6 1px,transparent 1px) 0 0/32px 32px;background-image:linear-gradient(#c9d6e6 1px,transparent 1px),linear-gradient(90deg,#c9d6e6 1px,transparent 1px);display:grid;place-items:center;padding:20px}
+main{width:min(420px,100%);text-align:center}h1{font-size:44px;line-height:1.05;margin:0 0 8px;font-weight:800}
+canvas{width:100%;height:230px;display:block;margin:0 0 16px}.go{display:grid;gap:12px}.go .pb{min-height:60px;font-size:20px}.go .pb:first-child{background:var(--ink);color:var(--paper)}
+#page{position:fixed;inset:0;background:var(--paper);display:flex;flex-direction:column}#page .head{padding:6px 12px;border-bottom:3px solid var(--ink)}#page iframe{flex:1;border:0;width:100%}
+@media(orientation:landscape) and (max-height:520px){main{width:min(720px,100%);display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}main canvas{grid-row:1/3;margin:0}h1{align-self:end}.go{align-self:start}}
+</style>
+</head>
+<body>
+<main>
+<h1>Paper Engine</h1>
+<canvas id="show" aria-hidden="true"></canvas>
+<nav class="go"><a class="pb" href="test/index.html" data-in="test">Test environment</a><a class="pb" href="level/index.html" data-in="level">World editor</a><a class="pb" href="paperfigure/index.html" data-in="paperfigure">Paper Figure</a><a class="pb" href="animalfigure/index.html" data-in="animalfigure">Animal Figure</a><a class="pb" href="combatcrafter/index.html" data-in="combatcrafter">Combat crafter</a><a class="pb" href="weaponmaker/index.html" data-in="weaponmaker">Weapon maker</a><a class="pb" href="posemaker/index.html" data-in="posemaker">Pose maker</a><a class="pb" href="library/index.html" data-in="library">Library</a></nav>
+</main>
+<div id="page" hidden><div class="head"><h1 id="pageN" style="font-size:20px;margin:0;text-align:left"></h1><button class="pb" id="pageX">Start screen</button></div></div>
+<script src="engine/base.js" data-part="base"></script>
+<script src="engine/figure.js" data-part="figure"></script>
+<script src="engine/poses.js" data-part="poses"></script>
+<script src="engine/people.js" data-part="people"></script>
+<script>
+// In a one-file build the pages are carried inside this one: each opens over the start screen, the figure tools under a bar that leads back, the Test environment and the
+// World editor on the whole screen (their Menu leads back). Those two stay open once you have been in them, so going across takes no time and each is as you left it; the one out of sight sleeps.
+{ const $ = id => document.getElementById(id), SIDES = ['test', 'level'], shut = () => { $('page').querySelectorAll('iframe').forEach(f => f.remove()); $('page').hidden = true; };
+  document.querySelectorAll('[data-in]').forEach(a => a.addEventListener('click', e => { const html = PE.inside(a.dataset.in); if (!html) return; e.preventDefault(); const name = a.dataset.in, side = SIDES.includes(name), was = [...$('page').querySelectorAll('iframe')], here = was.find(f => f.dataset.side === name); if (!side) shut(); for (const f of was) if (f !== here) { f.hidden = true; if (f.contentWindow) f.contentWindow.postMessage({paper: 'hide'}, '*'); }
+    if (here) { here.hidden = false; here.contentWindow.postMessage({paper: 'show'}, '*'); here.contentWindow.focus(); return; }
+    const f = document.createElement('iframe'); if (side) f.dataset.side = name; f.title = $('pageN').textContent = a.textContent; f.allow = 'fullscreen'; f.srcdoc = html; f.onload = () => f.contentWindow.focus();
+    $('page').querySelector('.head').hidden = side; $('page').append(f); $('page').hidden = false; }));
+  $('pageX').onclick = shut; addEventListener('message', e => { if (!e.data) return; if (e.data.paper === 'home') shut(); if (SIDES.includes(e.data.paper)) document.querySelector(`[data-in="${e.data.paper}"]`).click(); }); }
+// Three people crossing the page, someone new each visit.
+{ const c = document.getElementById('show'), g = c.getContext('2d'), U = 58, view = {g, P: (x, y) => [x * U, c.clientHeight - 16 - y * U, U]}, people = PE.People(view), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cast = ['walk', 'run', 'sneak'].map((key, i) => ({key, look: people.random(), x: i * 2.4, y: 0, z: 0, sx: 1, t: i * .3})); let last = 0;
+  const size = () => { const r = Math.min(2, devicePixelRatio || 1); c.width = c.clientWidth * r; c.height = c.clientHeight * r; g.setTransform(r, 0, 0, r, 0, 0); }; size(); addEventListener('resize', size);
+  const frame = t => { const dt = Math.min(.05, (t - last) / 1000 || 0), w = c.clientWidth / U; last = t; g.clearRect(0, 0, c.clientWidth, c.clientHeight); g.fillStyle = PE.INK; g.fillRect(0, c.clientHeight - 16, c.clientWidth, 2);
+    for (const p of cast) { const d = dt * {walk: 1.6, run: 3, sneak: .8}[p.key]; if (!calm) { if (!document.getElementById('page').hidden) continue; p.x += d; p.t += d / PE.Poses.far(p.key, p.look.moves); } if (p.x > w + 1.5) { p.x = -1.5; p.look = people.random(); } p.frame = PE.Poses.frame(p.key, p.t); people.draw(p); } if (!calm) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); }
+</script>
+</body>
+</html>

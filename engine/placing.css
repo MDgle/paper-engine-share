@@ -1,0 +1,28 @@
+/* PAPER ENGINE, placing: the panel along the bottom, or down the right side of a phone held sideways, while something is being changed; a slim bar along the top while you walk a thing to its place. */
+#placing{position:fixed;left:0;right:0;bottom:0;z-index:4;max-height:52%;overflow-y:auto;touch-action:pan-y;padding:12px 14px max(14px,env(safe-area-inset-bottom));background:var(--paper);border-top:3px solid var(--ink)}
+#placing h1{font-size:20px}#placing .fit{margin:4px 0 10px;font-weight:700}#placing .fit.yes{color:#1b6b36}#placing .fit.no{color:#a8202a}
+#placing .grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}#placing .go,#top .go{background:#1f7a3d;color:#fff}
+.setting{display:flex;align-items:center;gap:12px;margin:0 0 10px;min-height:44px}.setting>span:first-child{flex:0 0 92px;font-weight:600}
+.setting select,.setting input,.pane input[type=text]{flex:1;min-width:0;width:100%;height:46px;font:500 17px "Exo 2",system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:10px;padding:0 10px;-webkit-user-select:text;user-select:text}
+.setting .colours{display:flex;flex-wrap:wrap;gap:4px}.setting .colours button{width:40px;height:40px;padding:0;border:2px solid var(--ink);border-radius:50%;cursor:pointer}.setting .colours .on{outline:4px solid var(--ink);outline-offset:-8px;border-width:3px}
+.outfits summary{padding:10px 0;font-weight:700;cursor:pointer}.outfits .groups{margin-top:0;padding-bottom:10px}.setting.tall{display:block}.setting.tall>span{display:block;margin-bottom:4px}.setting .wear{flex:1;min-width:0;display:grid;gap:6px}.setting .two{display:flex;gap:8px;flex:1}.setting .two .pb{flex:1;padding:9px 6px}
+.mine{display:flex;gap:8px;margin:0 0 8px}.mine .pb:first-child{flex:1;justify-content:flex-start}
+body.placing #stick,body.placing .btn,body.placing #comp,body.placing #top{display:none}
+@media(orientation:landscape){#placing{left:auto;top:0;max-height:none;width:min(340px,46%);border-top:0;border-left:3px solid var(--ink);padding-right:max(14px,env(safe-area-inset-right))}}
+body.carrying #top{display:none}
+body.carrying #placing{left:max(12px,env(safe-area-inset-left));right:auto;top:max(12px,env(safe-area-inset-top));bottom:auto;width:min(420px,calc(100% - 96px));max-height:none;padding:8px 10px;border:3px solid var(--ink);border-radius:12px}
+body.carrying #placing h1{font-size:17px;margin:0}body.carrying #placing .fit{margin:2px 0 8px;font-size:16px}.row{display:flex;gap:8px}.row .pb{flex:1}
+@media(orientation:landscape){body.carrying #placing{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;width:auto;max-width:calc(100% - 100px)}body.carrying #placing .fit{margin:0;flex:1 0 270px}}
+.setting .size{display:flex;flex:1;align-items:center;gap:8px}.setting .size b{flex:1;text-align:center}.setting .size .pb{flex:0 0 56px;font-size:24px;padding:4px}
+.setting.sys>span:first-child{flex:1}.setting.sys small{display:block;font-size:14px;font-weight:500}.setting.sys .two{flex:0 0 132px}
+.groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.groups[hidden]{display:none}.groups .pb{padding:6px 10px;font-size:14px}
+.groups.step{margin-top:8px}.groups.step+.groups.step{padding-left:10px;border-left:4px solid var(--ink)}.groups.step .pb{padding:9px 12px;font-size:15px}
+#leave h1{font-size:20px;margin:0}body.indoors #top>:is(#testB,#menuB,#sysB){display:none}
+
+#systemsP .syshead{margin:16px 0 4px;font-weight:600}
+.setting.story{flex-wrap:wrap}.setting.story>input{flex:1 1 150px}.setting.story .two{display:flex;gap:6px;flex:1 1 230px}.setting.story .two input{flex:1;width:80px}.setting.story>input.note{flex:1 1 100%;height:40px;font-size:15px;border-width:1px}.setting.story{border-bottom:1px solid #0002;padding-bottom:10px}
+#systemsP details.example{margin:-4px 0 12px}#systemsP details.example summary{cursor:pointer;font-weight:600;font-size:15px;min-height:32px}#systemsP details.example p{margin:4px 0 0;font-size:15px;font-weight:400}
+/* Conversations (engine/dialogue.js): a line's words fill the row; each answer is an indented block of its own. */
+.setting.story>textarea{flex:1 1 100%;min-height:58px;font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid #0003;resize:vertical}
+.setting.story .answer{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px 14px;padding:6px 0 6px 10px;border-left:3px solid #9b6bd155}
+.setting.story .answer>input{flex:1 1 180px}.setting.story .answer .two{flex:1 1 100%}.setting.story .answer small{flex:1 1 100%}

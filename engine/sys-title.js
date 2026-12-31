@@ -1,0 +1,7 @@
+// PAPER ENGINE, sys-title: the title screen, save slots and endings (engine/title.js) as a system, under Story in the Systems menu. While it is on, a saved game opens on its title screen (Continue,
+// New game, Load game) and every save slot keeps its own game; an event's End the game step shows an ending whether this is on or not. The maker sets the name, the line under it and the slots with
+// Title screen (craft), and sees the title screen and an ending from the Systems menu too: PE.Title.craft(host, which, rules, done) does all three for the editor and the Test environment alike. The settings come from the world (host.level.title) or, in the Test environment, from host.titleRules; with none, the example (PE.Title.example).
+// In a game it has nothing to do once play begins: the title is shown before the game starts (engine/save.js).
+// PART needs: systems title; is: Title screen and endings
+PE.SYS.title = {example: 'A saved game opens on its title: the world\'s name and a line under it, with Continue, New game and Load game. Each of three save slots keeps its own game, so two people can play the same file. An event can end the game: The End, its words, then Play again or Back to the title. Turn this on and you get that title to change; see the title screen and an ending from here in the Systems menu.',
+  section: 'story', name: 'Title screen and save slots', says: 'A start screen, save slots and endings', craft: [['Title screen', 'title'], ['See the title screen', 'look'], ['See an ending', 'ending']], make() { return {remove() {}}; }};

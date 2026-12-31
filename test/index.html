@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paper Engine: Test environment</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../engine/ui.css" data-part="ui.css">
+<link rel="stylesheet" href="../engine/look.css" data-part="look.css">
+<link rel="stylesheet" href="../engine/combat.css" data-part="combat.css">
+<link rel="stylesheet" href="../engine/petting.css" data-part="petting.css">
+<link rel="stylesheet" href="../engine/mirror.css" data-part="mirror.css">
+<link rel="stylesheet" href="../engine/work.css" data-part="work.css">
+<link rel="stylesheet" href="../engine/placing.css" data-part="placing.css">
+<link rel="stylesheet" href="../engine/systems.css" data-part="systems.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="top"><button class="pb go" id="levelB">World</button><button class="pb" id="menuB">Menu</button><button class="pb" id="sysB">Systems</button><button class="pb" id="spawnB">Spawn</button><button class="pb" id="libB">Library</button><button class="pb" id="undoB" hidden>Undo</button><span id="where"></span><span id="doing" role="status"></span></div>
+<div class="panel" id="menu" hidden><div class="pane">
+  <div class="head"><h1>Test environment</h1><button class="pb" data-shut>Close</button></div>
+  <p>Go to</p><div class="grid" id="goes"></div>
+  <p>Moves you have tried <b id="tried"></b></p><div id="moves"></div>
+  <p>Testing</p><div class="grid"><button class="pb" id="cash20">Add $20</button><button class="pb" id="resetT">Reset the Test environment</button><button class="pb" id="solid">Show solid shapes</button><button class="pb" id="fronts"></button><button class="pb" id="eyes"></button><button class="pb" id="full">Full screen</button><a class="pb" id="home" href="../index.html">Start screen</a></div>
+  <div class="grid" id="sysTests" style="margin-top:8px"></div>
+  <p class="hint">On a keyboard: arrows or WASD, space for A, shift for B, C for C, T to turn round, R for a quarter turn.</p>
+</div></div>
+<div id="mirror" hidden><div class="head"><h1>Mirror</h1><button class="pb use">Use</button><button class="pb shut">Close</button></div><iframe name="game-figure" title="Paper Figure"></iframe></div>
+<script src="../engine/base.js" data-part="base"></script>
+<script src="../engine/figure.js" data-part="figure"></script>
+<script src="../engine/view.js" data-part="view"></script>
+<script src="../engine/world.js" data-part="world"></script>
+<script src="../engine/poses.js" data-part="poses"></script>
+<script src="../engine/people.js" data-part="people"></script>
+<script src="../engine/move.js" data-part="move"></script>
+<script src="../engine/look.js" data-part="look"></script>
+<script src="../engine/hud.js" data-part="hud"></script>
+<script src="../engine/controls.js" data-part="controls"></script>
+<script src="../engine/cut-talk.js" data-part="cut-talk"></script>
+<script src="../engine/talk.js" data-part="talk"></script>
+<script src="../engine/turn.js" data-part="turn"></script>
+<script src="../engine/eyes.js" data-part="eyes"></script>
+<script src="../engine/rooms.js" data-part="rooms"></script>
+<script src="../engine/car.js" data-part="car"></script>
+<script src="../engine/building.js" data-part="building"></script>
+<script src="../engine/mirror.js" data-part="mirror"></script>
+<script src="../engine/animal.js" data-part="animal"></script>
+<script src="../engine/pets.js" data-part="pets"></script>
+<script src="../engine/petting.js" data-part="petting"></script>
+<script src="../engine/placed.js" data-part="placed"></script>
+<script src="../engine/kind-furniture.js" data-part="kind-furniture"></script>
+<script src="../engine/insides.js" data-part="insides"></script>
+<script src="../engine/presets.js" data-part="presets"></script>
+<script src="../engine/kind-animal.js" data-part="kind-animal"></script>
+<script src="../engine/kind-person.js" data-part="kind-person"></script>
+<script src="../engine/kind-bench.js" data-part="kind-bench"></script>
+<script src="../engine/kind-desk.js" data-part="kind-desk"></script>
+<script src="../engine/kind-car.js" data-part="kind-car"></script>
+<script src="../engine/kind-street.js" data-part="kind-street"></script>
+<script src="../engine/kind-building.js" data-part="kind-building"></script>
+<script src="../engine/kind-medhouse.js" data-part="kind-medhouse"></script>
+<script src="../engine/kind-medtown.js" data-part="kind-medtown"></script>
+<script src="../engine/kind-tree.js" data-part="kind-tree"></script>
+<script src="../engine/kind-lamp.js" data-part="kind-lamp"></script>
+<script src="../engine/kind-fence.js" data-part="kind-fence"></script>
+<script src="../engine/kind-patch.js" data-part="kind-patch"></script>
+<script src="../engine/kind-way.js" data-part="kind-way"></script>
+<script src="../engine/kind-dummy.js" data-part="kind-dummy"></script>
+<script src="../engine/kind-fighter.js" data-part="kind-fighter"></script>
+<script src="../engine/cut-till.js" data-part="cut-till"></script>
+<script src="../engine/purse.js" data-part="purse"></script>
+<script src="../engine/cut-sell.js" data-part="cut-sell"></script>
+<script src="../engine/sell.js" data-part="sell"></script>
+<script src="../engine/cut-clinic.js" data-part="cut-clinic"></script>
+<script src="../engine/clinic.js" data-part="clinic"></script>
+<script src="../engine/cut-dress.js" data-part="cut-dress"></script>
+<script src="../engine/cut-wear.js" data-part="cut-wear"></script>
+<script src="../engine/wear.js" data-part="wear"></script>
+<script src="../engine/cut-clothes.js" data-part="cut-clothes"></script>
+<script src="../engine/shop.js" data-part="shop"></script>
+<script src="../engine/cut-ride.js" data-part="cut-ride"></script>
+<script src="../engine/ride.js" data-part="ride"></script>
+<script src="../engine/cut-jobs.js" data-part="cut-jobs"></script>
+<script src="../engine/jobs.js" data-part="jobs"></script>
+<script src="../engine/cut-rig.js" data-part="cut-rig"></script>
+<script src="../engine/cut-proc.js" data-part="cut-proc"></script>
+<script src="../engine/job-cashier.js" data-part="job-cashier"></script>
+<script src="../engine/backdrop.js" data-part="backdrop"></script>
+<script src="../engine/places.js" data-part="places"></script>
+<script src="../engine/systems.js" data-part="systems"></script>
+<script src="../engine/sys-pause.js" data-part="sys-pause"></script>
+<script src="../engine/cut-map.js" data-part="cut-map"></script>
+<script src="../engine/cut-skip.js" data-part="cut-skip"></script>
+<script src="../engine/cut-drive.js" data-part="cut-drive"></script>
+<script src="../engine/drive.js" data-part="drive"></script>
+<script src="../engine/sys-map.js" data-part="sys-map"></script>
+<script src="../engine/sys-bag.js" data-part="sys-bag"></script>
+<script src="../engine/cut-day.js" data-part="cut-day"></script>
+<script src="../engine/cut-life.js" data-part="cut-life"></script>
+<script src="../engine/cut-hosp.js" data-part="cut-hosp"></script>
+<script src="../engine/cut-woozy.js" data-part="cut-woozy"></script>
+<script src="../engine/cut-misread.js" data-part="cut-misread"></script>
+<script src="../engine/cut-bills.js" data-part="cut-bills"></script>
+<script src="../engine/cut-over.js" data-part="cut-over"></script>
+<script src="../engine/bills.js" data-part="bills"></script>
+<script src="../engine/life.js" data-part="life"></script>
+<script src="../engine/sys-bills.js" data-part="sys-bills"></script>
+<script src="../engine/cut-ties.js" data-part="cut-ties"></script>
+<script src="../engine/friends.js" data-part="friends"></script>
+<script src="../engine/sys-friends.js" data-part="sys-friends"></script>
+<script src="../engine/cut-night.js" data-part="cut-night"></script>
+<script src="../engine/sys-night.js" data-part="sys-night"></script>
+<script src="../engine/sys-food.js" data-part="sys-food"></script>
+<script src="../engine/sys-stress.js" data-part="sys-stress"></script>
+<script src="../engine/sys-ill.js" data-part="sys-ill"></script>
+<script src="../engine/sys-habits.js" data-part="sys-habits"></script>
+<script src="../engine/poses-sword.js" data-part="poses-sword"></script>
+<script src="../engine/poses-weapons.js" data-part="poses-weapons"></script>
+<script src="../engine/hitshape.js" data-part="hitshape"></script>
+<script src="../engine/weapon.js" data-part="weapon"></script>
+<script src="../engine/pose-rig.js" data-part="pose-rig"></script>
+<script src="../engine/anims.js" data-part="anims"></script>
+<script src="../engine/combat.js" data-part="combat"></script>
+<script src="../engine/fighter.js" data-part="fighter"></script>
+<script src="../engine/story.js" data-part="story"></script>
+<script src="../engine/sys-story.js" data-part="sys-story"></script>
+<script src="../engine/events.js" data-part="events"></script>
+<script src="../engine/items.js" data-part="items"></script>
+<script src="../engine/sys-items.js" data-part="sys-items"></script>
+<script src="../engine/dialogue.js" data-part="dialogue"></script>
+<script src="../engine/sys-dialogue.js" data-part="sys-dialogue"></script>
+<script src="../engine/quests.js" data-part="quests"></script>
+<script src="../engine/sys-quests.js" data-part="sys-quests"></script>
+<script src="../engine/stats.js" data-part="stats"></script>
+<script src="../engine/sys-stats.js" data-part="sys-stats"></script>
+<script src="../engine/kind-event.js" data-part="kind-event"></script>
+<script src="../engine/sys-combat.js" data-part="sys-combat"></script>
+<script src="../engine/sys-defeat.js" data-part="sys-defeat"></script>
+<script src="../engine/battle.js" data-part="battle"></script>
+<script src="../engine/sys-battle.js" data-part="sys-battle"></script>
+<script src="../engine/title.js" data-part="title"></script>
+<script src="../engine/sys-title.js" data-part="sys-title"></script>
+<script src="../engine/sound.js" data-part="sound"></script>
+<script src="../engine/sys-sound.js" data-part="sys-sound"></script>
+<script src="../engine/sys-tired.js" data-part="sys-tired"></script>
+<!-- Modules (engine/modules.js, docs/MODULES.md): every folder in modules/, found by `node tools/modules.js`, which writes modules/index.js; their files are written in here. -->
+<script src="../modules/index.js"></script>
+<script src="../engine/modules.js" data-part="modules"></script>
+<script>PE.Modules.write('../modules/')</script>
+<script src="../engine/library.js" data-part="library"></script>
+<script src="../engine/outfits.js" data-part="outfits"></script>
+<script src="../engine/indoors.js" data-part="indoors"></script>
+<script src="../engine/placing.js" data-part="placing"></script>
+<script src="../level/sides.js"></script>
+<script src="yard.js"></script>
+</body>
+</html>

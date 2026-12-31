@@ -1,0 +1,5 @@
+// PAPER ENGINE, sys-food: hunger and weight. You get hungry by the hour; hungry, everything tires you more and you sleep badly; days of it make you ill. Eating on a full stomach puts on weight, running takes it off, and it shows on you.
+// PART needs: systems life; is: Hunger and weight
+PE.SYS.food = {example: 'You get hungry as the day goes on, and hungry you tire faster. A food counter fixes it.', section: 'wellbeing', name: 'Hunger', says: 'You need to eat, and it shows on you', make: host => { const F = PE.Life(host), {L} = F; return F.share('food', {
+  rows: () => [['Hunger', F.fed(), L.food / 100, L.food >= 40 ? '#2fb85a' : L.food >= 15 ? '#e69f00' : '#c62828'], ['Weight', `${Math.round(L.lb)} lb${F.off() ? ', ' + F.WHY[F.off()].toLowerCase() : ''}`]],
+  tests: [['Get hungry', () => { L.food = 10; }], ['Eat a big meal', () => F.eat(['Meal', 0, 45, 5, 4])], ['Gain 20 lb', () => { L.lb = Math.min(300, L.lb + 20); F.shape(); }], ['Lose 20 lb', () => { L.lb = Math.max(95, L.lb - 20); F.shape(); }], ['Go 5 days unfed', () => { F.days(); for (let i = 0; i < 5; i++) { host.time += 1440; L.meals = L.ate = 0; L.zz = 8; F.days(); } L.food = 0; }]]}); }};

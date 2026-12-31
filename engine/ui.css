@@ -1,0 +1,30 @@
+/* PAPER ENGINE, ui: what every page of the engine shares. How the buttons and panels look is in look.css; here is only what that hasn't: the page itself, sheets, and C above A. */
+@import url("https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500;600;700&display=swap");
+:root{--ink:#232034;--paper:#fbf6e9}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:16px "Exo 2",system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+a.pb{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}.pb.on{background:#232034;color:#fbf6e9}
+#bC{width:54px;height:54px;right:calc(max(22px,env(safe-area-inset-right)) + 12px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 134px);background:#6a4fb0;font-size:20px}
+body.drive :is(#me,#phone,#pauseW,#bA,#bB,#bC,#stick,#fs,#mini,#turn,#comp,#cam,#meUpT,#top){visibility:hidden}
+body.away :is(#me,#phone,#pauseW,#bA,#bB,#bC,#stick,#fs,#mini,#turn,#comp,#cam,#meUpT,#top){visibility:hidden}
+body.talking #me,body.talking #phone,body.talking #pauseW,body.talking #top{display:none}
+/* The compass stands between the turn button and C, round A; the camera above C, or beside the turn button on a phone held sideways. */
+/* One layout for the compass: under the map's place at the top right, map or no map, combat or not;
+   beside it on a phone held sideways. The backpack and the journal line up beside it (engine/sys-bag.js, sys-quests.js). */
+body #comp{bottom:auto;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 190px)}body:not(.game) #comp{top:calc(max(10px,env(safe-area-inset-top)) + 138px)}.btn svg{pointer-events:none}
+#cam{width:48px;height:48px;right:calc(max(22px,env(safe-area-inset-right)) + 15px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 198px);background:#4a5568}#cam[aria-pressed=true]{background:#b8631b}#cam[hidden]{display:none}
+@media(orientation:landscape){body #comp,body:not(.game) #comp{top:max(10px,env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 124px)}body.game #comp{right:calc(max(10px,env(safe-area-inset-right)) + 176px)}#cam{right:calc(max(22px,env(safe-area-inset-right)) + 168px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 77px)}}
+body:not(.game) #mini{top:max(10px,env(safe-area-inset-top))}
+@media(orientation:landscape){.game #mini{top:max(10px,env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 52px)}}
+:focus-visible{outline:3px solid #386cb0;outline-offset:2px}
+#top{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));right:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}#top .pb{pointer-events:auto;padding:9px 6px;min-width:0}
+body.has-map #top{right:136px}body:not(.game) :is(#me,#phone){top:calc(max(10px,env(safe-area-inset-top)) + 100px)}body:not(.game)>#meUpT{top:calc(max(10px,env(safe-area-inset-top)) + 100px)}@media(orientation:landscape){body:not(.game) :is(#me,#phone),body:not(.game)>#meUpT{top:calc(max(10px,env(safe-area-inset-top)) + 54px)}}
+#doing,#where{font-weight:700;background:#fbf6e9d9;padding:6px 10px;border-radius:8px}
+.panel{position:fixed;inset:0;background:#23203488;display:grid;place-items:center;padding:12px;z-index:5}
+.pane{line-height:1.35;width:min(520px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--paper);border-radius:14px;box-shadow:0 0 0 3px #232034,0 6px 18px rgba(0,0,0,.5);padding:12px 16px 14px;font-size:18px}
+.head{display:flex;align-items:center;gap:12px}.head h1{flex:1;font-size:18px;line-height:1.2;margin:0}
+.pane p{margin:16px 0 8px}.pane .said{min-height:1.35em;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+#moves{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px}#moves span.ok{font-weight:700;color:#1b6b36}
+.hint{font-size:15px}

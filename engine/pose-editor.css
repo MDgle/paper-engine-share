@@ -1,0 +1,21 @@
+/* PAPER ENGINE, pose-editor: the pose maker's editor (engine/pose-editor.js), in any page that has the colours --panel, --line, --on, --onink, --ink and --dim. Sizes and colours are placeholders of Claude's. */
+.pe-ed{display:block}
+.pe-title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.pe-title b{font-size:1.05rem;font-weight:650;margin-right:auto}
+.pe-stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+.pe-stage canvas{display:block;width:100%;height:min(56vh,540px);touch-action:none}
+.pe-picked{position:absolute;left:8px;top:6px;margin:0;font-size:.85rem;color:#545c54;pointer-events:none}
+.pe-tools{display:flex;gap:8px;margin-top:10px}.pe-tools button{flex:1 1 0;min-width:0;padding:8px 6px;min-height:50px;font-weight:600}
+.pe-ed h3{font-size:.95rem;margin:16px 0 2px;font-weight:650}
+.pe-ed .pe-note{color:var(--dim);margin:0 0 6px;font-size:.88rem;max-width:62ch}
+.pe-strip{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:thin}
+.pe-strip button{flex:none;padding:2px;min-height:0;border-width:2px;display:flex;flex-direction:column;align-items:center;font-size:.75rem;line-height:1.2}
+.pe-strip button[aria-current=true]{border-color:var(--on);box-shadow:0 0 0 2px var(--on)}
+.pe-strip canvas{width:56px;height:74px;background:#fff;border-radius:4px;display:block}
+.pe-strip.pe-tw button{opacity:.8}.pe-strip.pe-tw button.pe-key{opacity:1;border-color:#e0712a;background:color-mix(in srgb,#e0712a 22%,var(--panel))}
+.pe-strip.pe-tw button.pe-now{box-shadow:0 0 0 2px var(--on)}
+.pe-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.pe-row>.pe-lab{flex:0 0 100%;color:var(--dim);font-size:.9rem;margin-bottom:-4px}
+.pe-ed label.pe-sl{display:block;margin-top:10px;padding-right:48px}
+.pe-ed label.pe-sl span{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;color:var(--dim)}
+.pe-ed label.pe-sl output{color:var(--ink);font-variant-numeric:tabular-nums}
+.pe-ed input[type=range]{width:100%;height:44px;margin:0;touch-action:pan-y;accent-color:var(--on)}

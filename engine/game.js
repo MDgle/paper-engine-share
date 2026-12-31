@@ -1,0 +1,120 @@
+// PAPER ENGINE, game: plays a level. A level is only a list: {v: 1, name, wide, deep, look: who you are, outfits: the kinds of outfit its people wear (engine/outfits.js), eyes: the camera: true: from your own eyes, 'ahead', 'shoulder' (engine/eyes.js; 'pick': whoever plays it switches, in the pause menu), fronts: people and animals seen from in front and behind (engine/view.js), backdrop: {look, sky, land, trees, fence} (engine/backdrop.js), start: {x, z}, things: [settings, as engine/placed.js has them], systems: {what is switched on (engine/systems.js): true, or which sort of it}, id: its name for other levels' ways, at: [x, z] where it lies on the map (worked out from the ways if left out), zero: [x, z] where things that measure from a point of their own have it, follow: [x0, x1, z1, street, on] how far west, east and north the camera goes with you out of doors, the middle of the street it keeps nearer to when you look along it (and as far south of which it stops as north), on: 1 if it goes on after you once you are 3 farther north, 2 if there is no street to keep to at all, pitch: how far down the lens looks out of doors, in degrees (10 if left out), map, names: its own drawing for the map, and names on it (engine/sys-map.js), between: [[x0, x1, z0, z1]] ways between buildings: while the lens stands between z0 and z1 it keeps inside one of them,
+// world: the name of the world it is part of, which is the saved game's,
+// homes: [[name, x, z, how many live there]], outs: [[name, x, z]]: where people live, in place of the houses standing in it, and where they go out of doors (engine/friends.js),
+// stops: [[name, x, home]]: where a car can stop here (engine/drive.js), places: {id: level}: in a saved game of several levels, the others}. A way out (engine/kind-way.js) leads to another place by its id. A saved game is this file, the parts
+// its level uses, and the level. PE.Game({level, tools}): tools(host) lets an editor in; it gives {busy(), carry(), focus(), items(), tick(dt), travel(id, n): what a way does while a level is being made}.
+// PART needs: base view world poses people move hud controls turn talk placed backdrop field systems places
+PE.Level = {
+  V: 1,
+  fresh: (name, look) => ({v: 1, name, wide: 120, deep: 26, start: {x: 60, z: 7}, look: look || null, fronts: false, eyes: false, outfits: [], backdrop: PE.Backdrop.read(), things: [], systems: {pause: true, map: true, bag: true}}),
+  // read(o): a level from outside made whole; throws, in words, if it can't be.
+  read(o, id) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.things)) throw new Error('That has no world in it.'); if (!(o.v <= PE.Level.V)) throw new Error('That world was made with a newer Paper Engine.');
+    const num = (v, a, b, d) => Number.isFinite(v) ? PE.clamp(v, a, b) : d, wide = num(o.wide, 40, 400, 120), deep = num(o.deep, 14, 320, 26), s = o.start || {}, sys = o.systems && typeof o.systems === 'object' ? o.systems : {pause: true, map: true, bag: true}, own = id || (typeof o.id === 'string' && /^\w{1,24}$/.test(o.id) ? o.id : ''), l = {v: PE.Level.V, name: String(o.name || 'Level').slice(0, 40), wide, deep, start: {x: num(s.x, 1, wide - 1, wide / 2), z: num(s.z, 1, deep - 1, 7)}, look: o.look && typeof o.look === 'object' ? o.look : null, fronts: o.fronts === true, eyes: [true, 'pick', 'ahead', 'shoulder'].includes(o.eyes) ? o.eyes : false, outfits: Array.isArray(o.outfits) ? o.outfits.filter(k => typeof k === 'string' && /^\w{1,20}$/.test(k)).slice(0, 80) : [], backdrop: PE.Backdrop.read(o.backdrop), things: o.things.slice(0, 3000).map(t => t && Object.hasOwn(PE.Kinds, t.kind) && PE.Kinds[t.kind].renew ? PE.Kinds[t.kind].renew(t) : t), systems: Object.fromEntries(Object.keys(sys).filter(k => /^[a-z][a-z0-9_]{0,59}$/.test(k) && (sys[k] === true || typeof sys[k] === 'string' && /^[a-z][a-z0-9_]{0,29}$/.test(sys[k]))).map(k => [k, sys[k]]))};   // a module's system is called author_name (engine/modules.js)
+    for (const [k, n] of [['zero', 2], ['follow', 5]]) if (Array.isArray(o[k]) && o[k].length === n && o[k].every(Number.isFinite)) l[k] = [...o[k]]; if (Array.isArray(o.between)) l.between = o.between.filter(b => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)).slice(0, 12).map(b => [...b]); if (Number.isFinite(o.pitch)) l.pitch = PE.clamp(o.pitch, 5, 40); if (Number.isFinite(o.mapTo)) l.mapTo = PE.clamp(o.mapTo, 10, 800); if (own) l.id = own; if (typeof o.world === 'string' && o.world) l.world = o.world.slice(0, 40); if (Array.isArray(o.stops)) l.stops = o.stops.filter(q => Array.isArray(q) && typeof q[0] === 'string' && Number.isFinite(q[1])).slice(0, 80).map(q => q[2] === true ? [q[0].slice(0, 40), q[1], true] : [q[0].slice(0, 40), q[1]]); if (Array.isArray(o.map)) l.map = o.map.filter(q => Array.isArray(q) && /^(rect|line|shape|dot)$/.test(q[1])).slice(0, 4000); if (Array.isArray(o.names)) l.names = o.names.filter(q => Array.isArray(q) && typeof q[0] === 'string' && Number.isFinite(q[1]) && Number.isFinite(q[2])).slice(0, 200); for (const [k, n] of [['homes', 4], ['outs', 3]]) if (Array.isArray(o[k])) l[k] = o[k].filter(q => Array.isArray(q) && q.length === n && typeof q[0] === 'string' && q.slice(1).every(Number.isFinite)).slice(0, 80).map(q => [q[0].slice(0, 40), ...q.slice(1)]); if (Array.isArray(o.at) && o.at.length === 2 && o.at.every(Number.isFinite)) l.at = [...o.at];
+    // combat: the world's own rules of fighting, from the combat crafter (engine/combat.js reads them whole, PE.CombatRead); weapons: the ones made in the weapon maker ([{id, name, look, stats, shapes}],
+    // engine/weapon.js reads each, PE.WeaponRead) and weapon: the one you hold at the start. Kept here only as plain numbers, switches, short words and short lists.
+    const plain = (v, d) => typeof v === 'number' && Number.isFinite(v) || typeof v === 'boolean' ? v : typeof v === 'string' ? v.slice(0, 30) : Array.isArray(v) && d < 5 ? v.slice(0, 80).map(q => plain(q, d + 1)).filter(q => q != null) : v && typeof v === 'object' && !Array.isArray(v) && d < 5 ? Object.fromEntries(Object.keys(v).filter(k => /^\w{1,16}$/.test(k)).slice(0, 40).map(k => [k, plain(v[k], d + 1)]).filter(([, q]) => q != null)) : null;
+    if (o.combat && typeof o.combat === 'object') l.combat = plain(o.combat, 0);
+    // A weapon's own animations (anims) and the world's (anims: {body, kinds}, engine/anims.js) are too deep for plain: read whole by engine/anims.js, or kept as they are where it isn't loaded.
+    const whole = v => v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : null;
+    if (Array.isArray(o.weapons)) l.weapons = o.weapons.filter(w => w && typeof w === 'object' && typeof w.id === 'string' && /^\w{1,24}$/.test(w.id)).slice(0, 40).map(w => { const {anims, ...r} = w, q = plain(r, 0); if (anims) q.anims = PE.Anims ? PE.Anims.read(anims) : whole(anims); if (!q.anims) delete q.anims; return q; });
+    if (o.anims) { const a = PE.Anims ? PE.Anims.readAll(o.anims) : whole(o.anims); if (a) l.anims = a; }
+    if (typeof o.weapon === 'string' && /^\w{1,24}$/.test(o.weapon)) l.weapon = o.weapon;
+    // story: the world's switches and numbers (engine/story.js), read whole by PE.Story.read where it is loaded, or kept as they are.
+    if (o.story && typeof o.story === 'object') l.story = PE.Story && PE.Story.read(o.story) || whole(o.story);
+    // items: the world's list of things to carry (engine/items.js), read the same way.
+    if (Array.isArray(o.items)) l.items = PE.Items && PE.Items.read(o.items) || whole(o.items);
+    // talks: the world's conversations (engine/dialogue.js), read the same way.
+    if (Array.isArray(o.talks)) l.talks = PE.Dialogue && PE.Dialogue.read(o.talks) || whole(o.talks);
+    // quests: the world's quests (engine/quests.js), read the same way.
+    if (Array.isArray(o.quests)) l.quests = PE.Quests && PE.Quests.read(o.quests) || whole(o.quests);
+    // stats: the world's levels and stats (engine/stats.js), read the same way.
+    if (o.stats && typeof o.stats === 'object') l.stats = PE.Stats && PE.Stats.read(o.stats) || whole(o.stats);
+    // battle: the world's turn-based battle rules (engine/battle.js), read the same way.
+    if (o.battle && typeof o.battle === 'object') l.battle = PE.Battle && PE.Battle.read(o.battle) || whole(o.battle);
+    // title: the title screen's settings (engine/title.js), read the same way.
+    if (o.title && typeof o.title === 'object') l.title = PE.Title && PE.Title.read(o.title) || whole(o.title);
+    // sound: the world's sounds (engine/sound.js), read the same way.
+    if (o.sound && typeof o.sound === 'object') l.sound = PE.Sound && PE.Sound.read(o.sound) || whole(o.sound);
+    if (!id && o.places && typeof o.places === 'object') { l.places = {}; for (const k of Object.keys(o.places).slice(0, 60)) if (/^\w{1,24}$/.test(k)) l.places[k] = PE.Level.read(o.places[k], k); } return l;
+  }
+};
+PE.Game = ({level, tools, keep = PE.Keep('paperengine-game-')}) => {
+  level = PE.Level.read(level); if (!level.id) level.id = 'here'; PE.Anims && PE.Anims.world(level.anims || null);   // the world's own animations, or your library's when it has none
+  const root = level, dom = document.createElement('div'); dom.innerHTML = `<canvas id="view"></canvas><div id="top"></div>`; document.body.prepend(...dom.childNodes); const hud_ = PE.Hud();
+  const $ = id => document.getElementById(id), {clamp} = PE, view = PE.View($('view'), {tall: 2.405, wide: 2.18636}), {g} = view, people = PE.People(view), bounds = {x0: 0, x1: level.wide, z0: 0, z1: level.deep}, world = PE.World({bounds}), move = PE.Mover(world, {view});
+  view.fronts = level.fronts; const you = move.start({...level.start, look: people.look(!tools && keep.get('look', null) || level.look || people.random())}), host = {view, world, people, move, you, bounds, keep, scene: null, room: null, making: !!tools, fade: 0, time: 0}; Object.defineProperty(host, 'level', {get: () => level});
+  const field = PE.Field(view, bounds, you, () => level.backdrop, host), placed = host.placed = PE.Placed(host);
+  host.shadow = c => { const f = (host.room && host.room.world || world).floor(c.x, c.z, c.y), p = view.P(c.x, f.h, c.z); if (!p) return; const k = clamp(1 - (c.y - f.h) * .1, .4, 1); g.fillStyle = '#23203433'; g.beginPath(); g.ellipse(p[0], p[1], p[2] * .55 * k, p[2] * .16 * k, 0, 0, 7); g.fill(); };
+  if (!tools) host.restart = () => { host.asleep = true; keep.clear(); location.reload(); };   // all of it from the start
+  // The places of this game, this one and those its ways lead to. An editor brings its own (host.levels, tool.travel).
+  const places = host.places = PE.Places(() => ({[root.id]: root, ...root.places})); Object.defineProperty(places, 'id', {get: () => level.id}); host.levels = () => Object.entries(places.all).filter(([k]) => k !== level.id).map(([k, l]) => [k, l.name]);
+  const tool = tools ? tools(host) : null; placed.load(level.things); const off = () => !!host.scene || !!(tool && tool.busy());
+  // use(): A does what the bubble says, if there is one; otherwise it is the jump.
+  const near = () => { const a = close(); return a && !a.quiet && !host.room && eyes && eyes.now && !eyes.sees(a.at || a) ? null : a; }, close = () => talk.on ? null : host.room ? host.room.near() : tool && !you.car && tool.carry() || (host.combat && host.combat.out || you.state !== 'ground' || you.stance !== 'stand' ? null : placed.near(you) || world.action(you));
+  function use() { if (you.car) { const [x, z] = you.car.leave(you); move.free(you, x, z); return true; } const a = near(); if (!a) return false; a.run(you); if (!a.keep) pad.clear(); return true; }
+  const pad = host.pad = PE.Controls({canvas: $('view'), A: hud_.bA, B: hud_.bB, C: hud_.bC, stick: hud_.stick, onA: use, blocked: off, talk: () => talk}), talk = host.talk = PE.Talk({view, stick: hud_.stick, rest: () => pad.rest()}), turn = host.turn = PE.Turn({view, button: hud_.turn, compass: hud_.comp, can: () => !host.scene && !host.room && !talk.on && !(tool && tool.shut && tool.shut())});
+  // From your own eyes, if the level wants that: but not from a car, in water, while an editor holds the lens, or in a building that is only made to be seen from its front.
+  const eyes = host.eyes = PE.Eyes && PE.Eyes({view, you, turn, able: () => !you.car && !host.room && !(tool && tool.focus()) && placed.still(you) == null && !world.pool(you.x, you.z)}) || null; const camera = l => { if (eyes) eyes.set(l.eyes === 'pick' ? keep.get('eyes', false) : l.eyes); }; camera(level); host.camera = eyes && level.eyes === 'pick' && !tools ? {get on() { return eyes.on; }, get says() { return eyes.says; }, flip() { eyes.next(); keep.set('eyes', eyes.mode); }} : null;
+  // The camera button: from behind you or from your own eyes. In a game only if the level leaves it to the player; while a level is made it is only for looking.
+  const cam = host.cam = () => { hud_.cam.hidden = !(eyes && (tools || host.camera)); if (eyes) { hud_.cam.setAttribute('aria-pressed', eyes.on); hud_.cam.setAttribute('aria-label', 'Camera: ' + eyes.says); } }; hud_.cam.onclick = () => { if (talk.on || host.scene || host.room) return; if (host.camera) host.camera.flip(); else eyes.next(); cam(); }; cam();
+  addEventListener('keydown', e => { if (e.key === 'Escape' && host.scene && host.scene.end) host.scene.end(); });
+  if (!tool) { document.body.classList.add('game'); document.body.insertAdjacentHTML('beforeend', PE.LOOK.fs); $('fs').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen ? d.requestFullscreen() : Promise.reject()).catch(() => {}); }; document.title = level.world || level.name; }
+  // again(): the game from the start, with nothing kept.
+  host.again = () => { if (host.keep.clear) host.keep.clear(); location.reload(); }; const systems = PE.Systems(host); if (!tool) systems.load(root.systems);
+  // lens(): outside it stands well back and looks nearly level, so what is far shrinks little; in a building it comes nearer and looks down over the counter; from a car it stands farther back.
+  // With combat on, outside, you stand in the middle of the screen instead of low on it: the lens aims
+  // at your middle (MID up from your feet) with nothing below it, so the buttons at the bottom cover less of the fight.
+  const MID = 1.45, fight = () => !!host.combat && !you.car && !placed.inside(you);
+  const lens = host.lens = () => you.car ? view.W > view.H ? {d: 34 * view.k, pitch: 10} : {d: 42, pitch: 14} : placed.inside(you) ? {d: 16.65, pitch: 40} : {d: 24.05, pitch: level.pitch || 10, rise: fight() ? 0 : .2};
+  const who = c => { const low = /crawl|prone/.test(c.frame), s = move.spot(c); return {who: true, ...view.flat(c.x, c.z, .3), y0: c.y, y1: c.y + (low ? 1 : 2.9), draw() { host.shadow(c); people.draw({...c, ...s}); }}; };
+  // aim(dt): the lens follows you, out of doors no farther than the level's follow says; you stay at the same height on the screen, so it stands higher the farther you go on without it.
+  // up(): how high it aims: down into a dip with you, and most of the way up whatever you climb. A jump leaves it where it is: a picture that bobs along stutters.
+  let stood = 0; const up = () => { stood = you.state === 'air' ? Math.min(stood, you.y) : you.y; const low = world.dips.reduce((s, f) => s + f(you.x, you.z), 0); return low + (stood - low) * .85 + (fight() ? MID : 0); };
+  const aim = dt => { const f = level.follow, o = lens(), north = view.c > .9999; if (!f || you.car || placed.inside(you)) return view.aim(you.x, up(), you.z, dt, o); const m = you.z - f[3];
+    if (Math.abs(view.s) < 1e-4) { const w = north ? 1 : -1, off = m * w, half = f[2] - f[3], z = f[3] + w * Math.min(off, half + (f[4] || !north ? Math.max(0, off - half - 3) : 0)), lens = z - w * o.d; let x = clamp(you.x, f[0], f[1]);
+      const l = north && !placed.inside(you) ? (level.between || []).filter(l => lens > l[2] && lens < l[3]) : []; if (l.length) { const far = l => Math.max(l[0] - you.x, you.x - l[1]), n = l.reduce((a, b) => far(b) < far(a) ? b : a); x = clamp(x, n[0] + 1.5, n[1] - 1.5); } return view.aim(x, up(), z, dt, {...o, far: (you.z - z) * w}); }
+    const out = f[4] === 2 ? 1 : clamp((Math.abs(m - .75) - 5.25) / 3, 0, 1), side = Math.abs(view.s); view.aim(side > .7 ? you.x : clamp(you.x, f[0], f[1]), up(), you.z - m * .45 * (1 - out) * side, dt, o); };
+  // aim0(): the usual lens keeps up with you while the picture is from your own eyes, so that it is there when it is wanted again.
+  const aim0 = () => { eyes.drop(); aim(0); };
+  // ground(), stands(skip): what lies on the ground, what stands on it (but that one). clock(): the time of day; a minute is an hour, and you begin at 6 in the morning.
+  host.ground = () => { if (host.indoors) { g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, view.W, view.H); } else field.ground(); placed.ground(); }; const stands = host.stands = skip => [...(host.indoors ? [] : field.items()), ...world.solids.filter(s => s.draw), ...placed.items(skip), ...(host.systems && !host.indoors ? host.systems.items() : [])];
+  host.clock = () => { const m = Math.floor(360 + host.time) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  // picture(skip, mine): everything there is but that animal; mine: what must stay in sight.
+  const picture = (skip, mine) => { host.ground(); const l = [...stands(skip), ...(tool ? tool.items() : [])]; view.paint(mine ? [...l, mine] : l, mine || (tool && tool.items()[0]) || l.find(i => i.car && i.car === you.car)); };
+  // snap(a): the place round a, through a longer lens and washed pale, without the two of you: what lies behind a close-up.
+  host.snap = a => { if (eyes) eyes.drop(); const was = {x: view.fx, y: view.y, z: view.fz, d: view.d, pitch: view.pitch, rise: view.rise}; view.aim(a.x, .9, a.z, 0, {d: 11 * view.k, pitch: 8}); picture(a, {who: true, ...view.flat(a.x, a.z, .3), y0: 0, y1: 2, draw() {}}); g.globalAlpha = .35; g.fillStyle = PE.PAPER; g.fillRect(0, 0, view.W, view.H); g.globalAlpha = 1;
+    const c = document.createElement('canvas'); c.width = view.canvas.width; c.height = view.canvas.height; c.getContext('2d').drawImage(view.canvas, 0, 0); const s = {c, W: view.W, H: view.H, y: view.P(a.x, 0, a.z)[1]}; view.aim(was.x, was.y, was.z, 0, {d: was.d, pitch: was.pitch * 180 / Math.PI, rise: was.rise ?? .2}); return s; };
+  // dark(): coming out in another place, or waking up, the picture comes back out of the dark.
+  const dark = () => { if (host.fade > 0) { g.globalAlpha = Math.min(1, host.fade); g.fillStyle = PE.INK; g.fillRect(0, 0, view.W, view.H); g.globalAlpha = 1; } };
+  // render: host.lookAt, when set, is a cutscene's camera (engine/events.js, Look at someone).
+  function render() { if (host.scene && !host.scene.world) { if (eyes) eyes.drop(); return host.scene.draw(); } if (host.room) { host.room.draw(); if (!off()) mark(); return dark(); } const f = tool && tool.focus(), first = eyes && eyes.active(); if (first) { aim0(); eyes.see(); } else if (f) view.aim(f.x, f.y || 0, f.z, view.dt, f); else if (host.lookAt) view.aim(host.lookAt.x, 0, host.lookAt.z, view.dt, lens()); else aim(view.dt); picture(null, you.car || first && eyes.first ? null : who(you)); if (host.making) placed.over(); if (host.combat) host.combat.over(); if (!off()) mark(); dark(); }
+  // mark(): the green A over what A is for: whoever it is, the thing itself, or the car you could get out of.
+  const mark = host.mark = () => { if (talk.on) return; if (you.car) { if (Math.abs(you.car.v) < .5) talk.mark({x: you.car.x, y: 0, z: you.car.z, high: 3.2}); return; } const a = near(); if (a && !a.quiet) talk.mark(a.at || a); };
+  // hud(dt): what lies over the picture. A looks the same always; what it would do is said for those who can't see it.
+  let says = ''; function hud(dt) { talk.hud(); systems.hud(dt); if (eyes && !hud_.cam.getAttribute('aria-label').endsWith(eyes.says)) cam(); const a = off() || talk.on ? null : you.car ? {label: () => 'Get out'} : near(), s = a ? a.label() : host.combat && host.combat.says() || 'Jump'; if (s !== says) { says = s; hud_.bA.setAttribute('aria-label', 'A: ' + s); } }
+  const NONE = {x: 0, y: 0, run: false, jump: false, down: false, tap: false, flat: false, hold: false};
+  function update(dt, input) {
+    host.fade = Math.max(0, host.fade - dt * 2.5); host.time += dt; systems.tick(dt); if (host.scene) return host.scene.tick(dt); talk.tick(dt); if (host.room) return host.room.tick(dt, talk.on || tool && tool.busy() ? NONE : input || pad.read(dt)); const raw = talk.on || tool && tool.busy() ? NONE : input || pad.read(dt); turn.tick(dt, !raw.x && !raw.y); if (tool) tool.tick(dt); if (tool && tool.busy()) return;
+    const i = eyes && eyes.active() ? eyes.steer(raw, dt) : turn.steer(raw); if (you.car) you.car.drive(you, i, dt); else move.step(you, host.combat ? host.combat.input(i, dt) : i, dt); placed.tick(dt); tidy(); turn.hold(placed.still(you));
+  }
+  let last = 0, frozen = false; function frame(t) { requestAnimationFrame(frame); if (frozen) return; const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; view.dt = dt; if (host.asleep) return; update(dt); render(); hud(dt); }
+  view.size(); addEventListener('resize', view.size); render(); requestAnimationFrame(frame);
+  // move over(l, x, z): level l in place of this one, with you at x, z.
+  function over(l, x, z) { if (host.room) host.room.out(); level = l; view.fronts = root.fronts; Object.assign(bounds, {x0: 0, x1: l.wide, z0: 0, z1: l.deep}); talk.end(); turn.hold(null); placed.load(l.things); move.free(you, x, z); aim(0); }
+  // travel(id, n): through the nth way to that place. This one is left as it is now, its cars where they stand; the one you are in comes along.
+  let trip = null; host.travel = (id, n = 0) => { if (tool && tool.travel) return tool.travel(id, n); if (places.all[id]) trip = [id, n]; };
+  const out = host.out = places.out;
+  // leave(mine): the place as it is now, its cars where they stand, but not that thing: it goes along. stage(l, x, z): that place in this one's stead. stir(dt): what moves by itself goes on.
+  host.leave = mine => { for (const t of placed.list) if (PE.Kinds[t.set.kind].rides) { const c = t.at(); Object.assign(t.set, {x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10, turn: c.face < 0 ? 1 : 0}); } level.things = placed.data().filter((s, i) => placed.list[i] !== mine); }; host.stage = over; host.face = () => aim(0); host.stir = dt => placed.tick(dt);
+  function tidy() {
+    if (!trip) return; const [id, n] = trip, l = places.all[id], from = level, w = places.back(from.id, id, n), mine = you.car && placed.list.find(t => t.at && t.at() === you.car), seat = mine && mine.set; if (you.car) { you.car.driver = null; you.car = null; } trip = null; host.leave(mine); const [x, z] = out(l, w, seat && w && w.turn ? 7 : seat ? 4 : 1.8);
+    if (seat) l.things.push({...seat, x, z, turn: w && w.turn && w.x > l.wide / 2 ? 1 : 0}); over(l, x, z); you.way = [x < l.wide / 2 ? 1 : -1, 0]; if (seat) placed.list[placed.list.length - 1].ride(you); host.fade = 1.2; if (host.pad) host.pad.clear();
+  }
+  // go(l): another level in the same page, for an editor.
+  host.go = (l, x, z) => { if (you.car) use(); l = PE.Level.read(l); if (l.look) you.look = people.look(l.look); over(l, x ?? l.start.x, z ?? l.start.z); view.fronts = l.fronts; camera(l); };
+  // For the tests: freeze the loop and play by hand.
+  Object.assign(host, {use, near, freeze: on => { frozen = on; }, sim(secs, i = {}) { const one = {...NONE, ...i}; for (let k = Math.round(secs * 60); k > 0; k--) { view.dt = 1 / 60; update(1 / 60, one); one.jump = one.down = one.tap = one.flat = false; const f = tool && tool.focus(); if (host.room) { if (host.room.aim) host.room.aim(1 / 60); } else if (eyes && eyes.active()) aim0(); else if (f) view.aim(f.x, f.y || 0, f.z, 1 / 60, f); else aim(1 / 60); } render(); hud(0); return you.doing; }});
+  return host;
+};

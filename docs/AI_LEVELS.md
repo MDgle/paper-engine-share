@@ -1,0 +1,69 @@
+# Building a level in code: for an AI
+
+This is the guide for an AI (or anyone) making a Paper Engine area without seeing it. You write the area as a list of things with coordinates; the engine places them, works out what can't be seen from the numbers (where each door is, the step outside it, the room inside), checks it for clashes and draws it from above. The code is `engine/plan.js` (`PE.Plan`).
+
+## The way to work
+1. Write the area as a list of entries in a `.js` file: `module.exports = PE => [ ... ]` (a function, so it can use loops and the engine's own lists), or `module.exports = [ ... ]`, or the same list as `.json`.
+2. Run `node tools/plan.js AREA.js --text --png AREA.png` from the repo root. It prints every mistake and every clash with its coordinates, `--text` lists every building, door and thing in words, and `--png` draws the area from above with grid numbers (`--svg` gives the same picture as SVG; `--png` needs the Python package cairosvg). `--json OUT.json` writes the level as the engine reads it.
+3. Look at the clashes and the picture, fix the list, run it again. Stop when it says `No clashes.`
+4. Make it a game: add `--game OUT.html` and the same run writes one HTML file to open in a browser and play (or open in the World editor, Menu, Open, to go on with it). The modules in `modules/` are loaded too, so an area may use their kinds. To name the game and switch systems on, the file returns a whole level instead of a list: `PE.Plan.make(list, {people: PE.People({})}).level`, then set `name`, `systems` and the world's lists (AGENTS.md shows how).
+5. To look over an area someone made by hand, give `tools/plan.js` its level as JSON (a level has `wide`, `deep`, `start` and `things`). In the World editor, Menu, Check this area shows the same clashes and map.
+
+## Coordinates
+- x runs east, z runs north. One unit is two feet. 0,0 is the south-west corner of the area.
+- An entry's `at` is its middle.
+- Inside a building (`in: 'Inn'`), x is east of the building's middle and z is how far in from its door, whichever way the building faces. `{in: 'Inn', at: [0, 3]}` is always three units in from the door, in the middle.
+- A building's door is in the middle of its front wall. Doors face `north` or `south`; nothing yet faces east or west.
+- The step out of a door is two units out from it. Keep it clear; the check says when something blocks it.
+
+## An entry
+```js
+{kind, at: [x, z], name, size: [w, d] or one length, door: 'north' | 'south', runs: 'east' | 'north', faces: 'door' | 'back' | 'east' | 'west', in: 'Building name', says: '...', ready: '...', ...any setting of the kind}
+```
+- `kind` is one of the engine's kinds (below). `{kind: 'area', size: [100, 50]}` sets the size of the area (40 to 400 east, 14 to 320 north); `{kind: 'start', at: [50, 8]}` where you begin.
+- `name`: a building's or a person's name; for an event, the words on its button.
+- `size: [12, 8]` is width (east) by depth (north). One number is a length: a road, a fence, a bench, a counter, a tree's height.
+- `runs` turns something long: a road, a fence, a bench, a door to another area. `faces` turns furniture: `door` (its front to the door, or south outside), `back`, `east`, `west`.
+- `says`: a person's line, or what a sign says when read. Any other setting of the kind is given as it is, like `colour: '#c0453d'`, `roam: 'near'`, `look: 'pine'`, an event's whole `ev`.
+
+## Example
+`PE.Plan.EXAMPLE` is a small crossroads village written this way: a house with someone and furniture inside, a tavern with a counter and an innkeeper behind it, a shop facing north, trees, a pond, a sign and a person outside.
+```js
+module.exports = PE => [
+  {kind: 'area', size: [100, 50]}, {kind: 'start', at: [50, 8]},
+  {kind: 'street', at: [50, 25], size: 100, runs: 'east'},
+  {kind: 'medhouse', look: 'tavern', name: 'Inn', at: [76, 36], size: [14, 10], door: 'south'},
+  {kind: 'furniture', what: 'counter', in: 'Inn', at: [0, 6]},
+  {kind: 'person', name: 'Innkeeper', in: 'Inn', at: [0, 7.5], says: 'Rooms are ten a night.'},
+  // code is free to loop: a row of houses along the north side of the street
+  ...[10, 26, 42].map((x, i) => ({kind: 'building', look: 'house', name: `House ${i + 1}`, at: [x, 36], size: [12, 8], door: 'south'}))
+];
+```
+
+## Kinds and their settings
+- building: name, look (shop, works, tower, factory, house, hall, barn, church, trailer), wide 4 to 60, deep 4 to 40, high 4 to 10, floors, open (yes/no), colour, trim, awning, roof, inside (a ready-made inside), rotate
+- medhouse (medieval): name, look (timber, cottage, tavern, smithy, guild, chapel, stable, keep, watch, wizard, mushroom), wide, deep, high 4 to 16, open, colour, trim, roof, inside
+- person: name, says, roam (stay, near, far: a person in a building keeps to its room), talk (a conversation's id), sells, wares, knows
+- fighter: weapon, side (spar, foe), sees, back
+- animal: name, pet, roam
+- furniture (inside or out): what (bed, double, wardrobe, drawers, sofa, armchair, tv, lamp, plant, fridge, stove, sink, cupboard, bath, toilet, basin, table, chair, stool, pew, office, counter, shelf, rack, cooler, books, workbench, machine, crates, fireplace, barrel, chest, forge, anvil, trough, hay, weapons, throne, altar, pillar), long, colour.
+- patch (ground): look (grass, dry, crop, hay, lot, paved, dirt, gravel, sand, snow, water), wide, deep, round. Water stops people.
+- street: look (street, country, cobble, path), long, a and b (pavement each side: 0, 1.5, 3)
+- tree: look (leafy, pine, bare), tall 3 to 12, colour
+- fence: look (rail, chain, hedge, wall, glass), long
+- medtown: look (wall, gate, well, stall, fire, barrels, sign, banner), long
+- event: look (chest, sign, gate, item, none), when (a: press A; step: walk onto it), label, item. `ready: 'ending'` uses a ready-made one (chest, apple, door, gate, mat, cutscene, ending, tally).
+- way: a door to another area: to, long, by
+- bench, lamp, car, desk, dummy, rug: colour, and long where they have a length
+
+## What the engine works out
+- `PE.Plan.facts(level)`: every building's box, door, step out, room and what is inside it where it really stands; every other thing's box.
+- `PE.Plan.check(level)`: each clash as `{x, z, says}`: off the edge, in water, overlapping, a door blocked or opening off the edge or onto water, inside: something through a wall (the engine moves it in, and the check says where to), in the doorway or overlapping, and the start inside something.
+- `PE.Plan.describe(level)`: all of that in words, a line each.
+- `PE.Plan.map(level)`: the picture.
+
+## What it doesn't do yet
+- Buildings face north or south only.
+- A person's look is drawn at random unless the entry gives one (`look`, as Paper Figure makes them).
+- The world's lists (switches and numbers, items, conversations, quests) are made in the Systems menu; an entry can point at one by its id (`talk c1`, `item i2`).
+- No bridges, rocks or cliffs.

@@ -1,0 +1,38 @@
+/* PAPER ENGINE, systems: what look.css hasn't: the panel every system opens, and how awake you are where there is no button to hang it on. */
+.sysp{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(420px,calc(100% - 40px));z-index:6;background:#fbf6e9;color:#232034;border-radius:14px;padding:12px 16px 14px;box-shadow:0 0 0 3px #232034,0 6px 18px rgba(0,0,0,.5);font-size:18px;max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y}
+.sysp h2{margin:0 0 8px;font-size:18px}.sysp ul{list-style:none;margin:0 0 12px;padding:0}.sysp li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #d8d0bb}.sysp h3{margin:6px 0;font-size:16px}.sysp .row{margin-bottom:10px}
+.meS i b{height:100%}.sw b{padding:0}body>#meUpT{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));color:#fff}
+.pane .go{background:#1f7a3d;color:#fff}
+/* The Inventory button beside the compass (engine/sys-bag.js): its words under it line up with its right edge, so they never run over the compass. */
+#me.byComp #meUpT{left:auto;right:0}
+/* The journal (engine/sys-quests.js): a book button shaped like the backpack, beside it; done quests and steps fade. */
+#journalB{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 100px);left:max(10px,env(safe-area-inset-left));width:48px;height:48px;padding:0;border-radius:10px;display:grid;place-items:center;background:rgba(8,8,22,.6);border:1px solid rgba(220,218,240,.45);color:#fff;cursor:pointer}
+body.talking #journalB,body.drive #journalB,body.away #journalB,body.placing #journalB{display:none}
+#journalP h3.done,#journalP li.done{opacity:.6}
+/* An item's picture beside its name (engine/items.js icon), in the Inventory and the Items list. */
+.itemPic{display:inline-grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:8px;background:#fbf6e9;border:1px solid #d8d0bb}
+.invRow.item{display:flex;align-items:center;gap:8px}
+/* A turn-based battle (engine/battle.js): the world stays in view, as it was; the screen's own buttons hide, and the battle's boxes sit over the picture: the enemy's at the top, yours above what happened,
+   and the menu in two columns at the bottom, clear of the phone's own bar. Only the boxes take a touch. */
+body.battling :is(#stick,.btn,#top,#comp,#turn,#cam,#me,#meUpT,#journalB,#mini,#phone,#pauseW,#pause,#fs,#bS,#dpad,#placing){visibility:hidden!important}
+#battleP{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;gap:10px;padding:calc(max(14px,env(safe-area-inset-top)) + 10px) 14px calc(max(14px,env(safe-area-inset-bottom)) + 56px);background:none;pointer-events:none;color:#232034;font:500 17px/1.35 "Exo 2",system-ui,sans-serif}
+#battleP>*{pointer-events:auto}
+#battleP[hidden]{display:none}
+#battleP .side{background:#fbf6e9ee;border:2px solid #232034;border-radius:12px;padding:8px 12px;width:min(260px,70%);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;box-shadow:0 3px 8px #0004}
+#battleP .side.you{margin:auto 0 0 auto}#battleP .side span{font-weight:700}#battleP .side i{grid-column:1/-1;height:10px;border-radius:5px;background:#0002;overflow:hidden}#battleP .side i b{display:block;height:100%;background:#5fbf6a}
+#battleP .say{margin:0;background:#fbf6e9ee;border:2px solid #232034;border-radius:12px;padding:12px 14px;min-height:52px;box-shadow:0 3px 8px #0004}
+#battleP .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}#battleP .menu .pb{min-height:52px;font-size:18px}#battleP .menu small{opacity:.7;font-size:13px}#battleP .menu .hint{grid-column:1/-1;margin:0;background:#fbf6e9ee;border-radius:8px;padding:6px 10px}
+/* The title screen and an ending (engine/title.js): over everything, on paper, the name large and the buttons in a column. */
+.title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(max(14px,env(safe-area-inset-top)) + 10px) 20px calc(max(14px,env(safe-area-inset-bottom)) + 56px);background:#fbf6e9;color:#232034;font:500 17px/1.35 "Exo 2",system-ui,sans-serif;text-align:center;overflow-y:auto}
+.title.end{background:#fbf6e9f2}
+.title h1{margin:0;font-size:clamp(30px,9vw,54px);line-height:1.1;letter-spacing:.02em}
+.title .under{margin:0;max-width:30em;color:#4a4560}
+.title .menu{display:flex;flex-direction:column;gap:10px;width:min(320px,100%);margin-top:18px}
+.title .menu .pb{min-height:48px;font-size:17px}
+.title .slot{display:flex;gap:8px}.title .slot .pb:first-child{flex:1}
+.title .note{margin:4px 0;font-size:14px;color:#4a4560}
+/* The sound maker (engine/sound.js): sliders with their name and value above and what they do under them, room left at the right to scroll; the layer tabs and the wave buttons in a row. */
+:is(#soundE,#soundS) .sl{margin:10px 48px 10px 0}:is(#soundE,#soundS) .sl .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}:is(#soundE,#soundS) .sl input{width:100%;touch-action:pan-y}:is(#soundE,#soundS) .sl small{display:block;color:#4a4560;font-size:13px}
+#soundS .tabs,#soundS .seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#soundS .tabs .pb,#soundS .seg .pb{min-width:0;padding:8px 10px}#soundS .pb.on{background:#232034;color:#fbf6e9}
+#soundS .whole{border:2px solid #232034;border-radius:12px;padding:8px 10px;margin:8px 0;background:#f3ecda}#soundS .whole summary{font-weight:600;cursor:pointer}
+#soundS{z-index:7}

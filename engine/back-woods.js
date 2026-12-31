@@ -1,0 +1,3 @@
+// PAPER ENGINE, back-woods: a backdrop of deep woods: three rows of treetops, each paler than the one before it.
+// PART needs: backdrop; is: Backdrop: woods
+PE.Backs.woods = {draw({band, tint, odd}) { [[85, .1, 9, '#a9c4ae'], [70, .3, 7, '#86ab84'], [58, .6, 5, '#668f62']].forEach(([far, follow, h, c], r) => band({far, follow, tile: 3}, (put, i) => { const t = h + odd(i + r * 90) * 3, w = 1.9 + odd(i + r * 50) * .6; put([[-1.6, -4], [1.6, -4], [1.6, t - 2.2], ...Array.from({length: 7}, (_, j) => { const a = j * Math.PI / 6; return [Math.cos(a) * w, t - 2.2 + Math.sin(a) * 2.2]; }), [-1.6, t - 2.2]], tint(c)); })); }};

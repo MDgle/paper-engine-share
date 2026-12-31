@@ -1,0 +1,54 @@
+// PAPER ENGINE, insides: the inside of a building as a list of things standing in it, and the ready-made ones to pick from. A building's settings say inside: 'empty', one of these, or 'own' with within: the list, as engine/indoors.js makes it.
+// In such a list x is how far a thing stands east of the building's middle, and z how far behind its front, whichever way the building looks.
+// PE.Insides: LIST: {id: [group, name, what is in it, the most wanted first]}, laid out for the size of the building: what doesn't fit is left out; rel(s) the list of building s; things(host, s): the same as settings where they stand; back(s, set): one of those as it goes in the list; renew(o): settings of a building from before there were lists.
+// PART needs: base placed kind-furniture; is: Ready-made insides
+PE.Insides = (() => {
+  const {clamp} = PE, F = PE.Furniture, T = .3, GOLD = '#d9a86c';
+  // p: a piece. turn: 0 its front to the door, 1 to the east, 2 to the back wall, 3 to the west.
+  const p = (what, x, z, turn = 0, o = {}) => ({kind: 'furniture', what, long: F[what].long ? F[what].size[0] : 4, colour: F[what].colour, job: 'none', turn, x, z, ...o}), rug = (x, z, long, deep, colour) => ({kind: 'rug', x, z, long, deep, colour, turn: 0});
+  // Against the back wall, a side wall; rows of something down the room, with a way through the middle.
+  const back = (D, what, x, o) => p(what, x, D - T - F[what].size[1] / 2 - .05, 0, o), left = (W, what, z, o) => p(what, -W + T + F[what].size[1] / 2 + .05, z, 1, o), right = (W, what, z, o) => p(what, W - T - F[what].size[1] / 2 - .05, z, 3, o);
+  const rows = (from, to, step, f) => { const l = []; for (let z = from; z <= to + .01; z += step) l.push(...f(z)); return l; }, sides = (W, from, step, f) => { const l = []; for (let x = from; x < W - .8; x += step) l.push(...f(x), ...f(-x)); return l; };
+  // set(x, z, ...): a table with a chair at either end; mirror: seen from the counter it is the same.
+  const set = (x, z, chair = 'chair', c = GOLD) => [p('table', x, z, 0, {long: 1.7, colour: c}), p(chair, x - 1.45, z, 1), p(chair, x + 1.45, z, 3)];
+  const counter = (W, z, o) => p('counter', 0, z, 0, {long: clamp(Math.floor((2 * W - 3) * 2) / 2, 1.5, 4.4), ...o});
+  // Each: [group, name, (half the width, the depth) => what is in it].
+  const LIST = {
+    home: ['Home', 'One room', (W, D) => [right(W, 'bed', D - 1.4, {turn: 0, x: W - T - 1, z: D - T - 1.75}), back(D, 'fridge', -W + 1.15), back(D, 'stove', -W + 2.7), back(D, 'sink', -W + 4.5), ...set(-W + 2.6, 2), rug(W - 3, 2.2, 3, 2, '#c0453d'), right(W, 'drawers', 2), back(D, 'plant', 0)]],
+    family: ['Home', 'For a family', (W, D) => [p('double', W - T - 1.45, D - T - 1.75), p('bed', W - T - 4.2, D - T - 1.75), back(D, 'fridge', -W + 1.15), back(D, 'stove', -W + 2.7), back(D, 'cupboard', -W + 5), ...set(-W + 2.6, D > 9 ? D - 4 : 2), rug(W - 3.6, 3, 4, 2.5, '#0077bb'), right(W, 'tv', 2.6), p('sofa', W - 5.4, 2.6, 1), left(W, 'wardrobe', 4.6), back(D, 'plant', 0)]],
+    studio: ['Home', 'Living room', (W, D) => [back(D, 'tv', 0), rug(0, D - 2.9, 5, 2.5, '#46327e'), p('sofa', 0, D - 4.2, 2), p('armchair', 3.1, D - 2.9, 3), left(W, 'books', D - 2.2), back(D, 'lamp', W - .8), back(D, 'plant', -W + 2), right(W, 'drawers', 2)]],
+    cottage: ['Home', 'Old cottage, with a fire', (W, D) => [back(D, 'fireplace', 0), p('bed', W - T - 1, D - T - 1.75, 0, {colour: '#8c5a4a'}), rug(0, D - 2.6, 3.4, 1.8, '#a6761d'), ...set(-W + 2.6, 2.2, 'stool', '#b98a58'), back(D, 'barrel', -W + 1.5), right(W, 'chest', 2.2), left(W, 'drawers', D - 2.7)]],
+    store: ['Shop', 'A counter, shelves behind', (W, D) => [counter(W, 3.9), back(D, 'shelf', 0, {long: clamp(Math.floor(4 * W - 2) / 2, 1.5, 24)}), ...sides(W, 3.4, 3, x => [p('shelf', x, 1.9, x < 0 ? 1 : 3, {long: 2})]), ...rows(6.9, D - 2.8, 2.2, z => [p('shelf', -W / 2 - .3, z, 0, {long: Math.max(1.5, Math.floor(W * 2 - 3) / 2)}), p('shelf', W / 2 + .3, z, 0, {long: Math.max(1.5, Math.floor(W * 2 - 3) / 2)})])]],
+    aisles: ['Shop', 'Aisles', (W, D) => [p('counter', W - 1.6, 2.4, 3, {long: 2.5}), back(D, 'cooler', 0, {long: clamp(Math.floor(4 * W - 2) / 2, 1.5, 12)}), ...rows(3.6, D - 2.9, 2, z => [p('shelf', -.9, z, 0, {long: clamp(Math.floor(2 * W - 5), 1.5, 24)})])]],
+    clothes: ['Shop', 'Clothes', (W, D) => [counter(W, D - 2), ...sides(W, 2.8, 3, x => [p('rack', x, 1.6), p('rack', x, 3.6)]), ...rows(5.6, D - 3.6, 2, z => sides(W, 2.4, 3, x => [p('rack', x, z)]))]],
+    books: ['Shop', 'Books', (W, D) => [back(D, 'books', 0, {long: clamp(Math.floor(4 * W - 2) / 2, 1.2, 20)}), p('counter', W - 1.6, 2.3, 3, {long: 2}), p('armchair', -W + 1.5, 1.7, 1), ...rows(4, D - 2.4, 2.2, z => sides(W, 2.9, 4, x => [p('books', x, z, 0, {long: 3})]))]],
+    cafe: ['Food and drink', 'Cafe', (W, D) => [counter(W, D - 2, {colour: '#8a5a34'}), back(D, 'cooler', W - 1.8), back(D, 'plant', -W + .9), ...rows(1.9, D - 3.6, 2, z => sides(W, 2.6, 4.2, x => set(x, z)))]],
+    tavern: ['Food and drink', 'Tavern', (W, D) => [counter(W, D - 2.1, {colour: '#8a5a34'}), back(D, 'barrel', -1.3), back(D, 'barrel', 1.3), right(W, 'fireplace', D - 3), ...rows(2.2, D - 4, 3.2, z => sides(W, 2.9, 4.6, x => [p('table', x, z, 0, {long: 3, colour: '#a6761d'}), p('stool', x - .8, z - 1.2, 2), p('stool', x + .8, z - 1.2, 2), p('stool', x - .8, z + 1.2), p('stool', x + .8, z + 1.2)]))]],
+    office: ['Work', 'Office', (W, D) => [back(D, 'plant', 0), back(D, 'books', W - 1.7), ...rows(2, D - 2, 2.7, z => sides(W, 2.6, 3.4, x => [p('office', x, z), p('chair', x, z + 1.2, 0, {colour: '#4c556c'})]))]],
+    workshop: ['Work', 'Workshop', (W, D) => [back(D, 'workbench', -W / 2), back(D, 'workbench', W / 2), left(W, 'crates', 2), right(W, 'crates', 2), ...rows(4.4, D - 3, 2.6, z => sides(W, 2.8, 4, x => [p('workbench', x, z)]))]],
+    factory: ['Work', 'Machines', (W, D) => [...rows(2.2, D - 1.4, 3, z => sides(W, 2.6, 3.8, x => [p('machine', x, z)])), back(D, 'crates', 0)]],
+    smithy: ['Old times', 'Smithy', (W, D) => [back(D, 'forge', W - 1.7), p('anvil', W - 2, D - 3.3), back(D, 'trough', -W + 1.5), left(W, 'workbench', 2.7, {colour: '#7a5638'}), back(D, 'weapons', 0), right(W, 'barrel', 1.9)]],
+    stable: ['Old times', 'Stable', (W, D) => [back(D, 'hay', -W + 1.5), back(D, 'hay', W - 1.5), back(D, 'hay', W - 3.7), left(W, 'trough', 2.4), back(D, 'barrel', -W + 3.9), right(W, 'hay', 2.4)]],
+    throne: ['Old times', 'Great hall', (W, D) => [back(D, 'throne', 0), rug(0, (D - 2) / 2, D - 2.4, 1.6, '#c0453d'), ...rows(2.6, D - 1.5, 3.2, z => [p('pillar', -Math.min(W - 1.2, 3.4), z), p('pillar', Math.min(W - 1.2, 3.4), z)]), back(D, 'chest', 2.4), back(D, 'weapons', -2.6)]],
+    chapel: ['Old times', 'Rows of seats, an altar', (W, D) => [back(D, 'altar', 0), ...rows(2.4, D - 3.2, 1.9, z => { const long = Math.floor(2 * (W - 1.5)) / 2, x = .9 + long / 2; return long >= 2 ? [p('pew', -x, z, 2, {long}), p('pew', x, z, 2, {long})] : []; })]],
+    library: ['Old times', 'Library', (W, D) => [back(D, 'books', 0, {long: clamp(Math.floor(4 * W - 2) / 2, 1.2, 20)}), left(W, 'books', D / 2, {long: clamp(D - 4, 1.2, 20)}), right(W, 'books', D / 2, {long: clamp(D - 4, 1.2, 20)}), ...rows(3.4, D - 3, 2.6, z => W > 4.4 ? [p('table', 0, z, 0, {long: 2.4}), p('chair', 0, z + 1.2)] : [])]]
+  };
+  LIST.throne[2] = (f => (W, D) => f(W, D).map(q => q.kind === 'rug' ? {...q, turn: 1} : q))(LIST.throne[2]);
+  const size = q => { const [w, d] = PE.Kinds[q.kind].size(q); return PE.Kinds[q.kind].turns === 4 && q.turn % 2 ? [d, w] : [w, d]; }, box = q => { const [w, d] = size(q); return [q.x - w / 2, q.x + w / 2, q.z - d / 2, q.z + d / 2]; }, meets = (a, b) => a[0] < b[1] - .02 && a[1] > b[0] + .02 && a[2] < b[3] - .02 && a[3] > b[2] + .02, DOOR = [-1.2, 1.2, 0, 1.5];
+  // fits(l, s): those of l that stand between the walls, clear of the door and of each other, the first ones first.
+  function fits(l, s) { const on = [], W = s.wide / 2 - T + .02, D = s.deep - T + .02; return l.filter(q => { const b = box(q); if (b[0] < -W || b[1] > W || b[2] < T || b[3] > D) return false; if (q.kind === 'rug') return true; if (meets(b, DOOR) || on.some(o => meets(b, o))) return false; on.push(b); return true; }); }
+  const rel = s => s.inside === 'own' ? s.within || [] : LIST[s.inside] ? fits(LIST[s.inside][2](s.wide / 2, s.deep), s) : [];
+  // A building looking north has its inside turned round with it: what stood to the east still does, so only front and back change places.
+  const over = (q, flip) => { const n = PE.Kinds[q.kind].turns; return flip && n === 4 && q.turn % 2 === 0 ? (q.turn + 2) % 4 : q.turn || 0; }, r2 = n => Math.round(n * 100) / 100;
+  // things(host, s): a building made narrower than its list keeps it all, pushed in from the walls.
+  function things(host, s) { const flip = s.turn === 1; return rel(s).map(q => { const [w, d] = PE.Kinds[q.kind].size(q, host), [a, b] = PE.Kinds[q.kind].turns === 4 && q.turn % 2 ? [d, w] : [w, d], X = Math.max(0, s.wide / 2 - T - a / 2), x = clamp(q.x, -X, X), z = clamp(q.z, Math.min(s.deep / 2, T + b / 2), Math.max(s.deep / 2, s.deep - T - b / 2)); return {...q, x: r2(s.x + x), z: r2(s.z + (flip ? 1 : -1) * (s.deep / 2 - z)), turn: over(q, flip)}; }); }
+  const back1 = (s, q) => { const flip = s.turn === 1; return {...q, x: r2(q.x - s.x), z: r2(flip ? s.z + s.deep / 2 - q.z : q.z - s.z + s.deep / 2), turn: over(q, flip)}; };
+  // renew(o): a building from before there were lists had one word for what stood in it, a counter always, and perhaps somebody behind it.
+  const WAS = {none: '', shelves: 'store', tables: 'cafe', racks: 'clothes', benches: 'workshop', machines: 'factory', desks: 'office', pews: 'chapel', home: 'home', books: 'library', forge: 'smithy', hay: 'stable', throne: 'throne'};
+  function renew(o) {
+    if (!('keeper' in o) && (o.within || !Object.hasOwn(WAS, o.inside) || LIST[o.inside])) return o; const {keeper = true, who, whoName, says, sells, wares, job, ...s} = o, inside = Object.hasOwn(WAS, o.inside) ? WAS[o.inside] : 'store', q = {wide: 10, deep: 6, ...s, inside, x: 0, z: 0}, home = inside === 'home', work = job && job !== 'none', someone = keeper && !home; if (!someone && !work && inside) return {...s, inside};
+    const l = []; if (!home || work) l.push(counter(q.wide / 2, 3.9, {job: job || 'none', colour: s.trim || F.counter.colour})); if (someone) l.push({kind: 'person', x: .8, z: 4.9, turn: 0, look: who, name: whoName || '', says: says ?? 'Hello', roam: 'stay', sells: sells || 'none', wares: wares || 'Lemonade 3, Cake 5', knows: 'no'});
+    const rest = rel(q).filter(p => p.what !== 'counter' && !l.some(o => meets(o.kind === 'person' ? [.2, 1.4, 4.4, 5.4] : box(o), box(p)))); return {...s, inside: 'own', within: [...l, ...rest]};
+  }
+  return {LIST, rel, things, back: back1, renew, list: () => [['empty', 'Empty'], ...Object.entries(LIST).map(([k, [g, n]]) => [k, `${g}: ${n}`]), ['own', 'Your own']]};
+})();

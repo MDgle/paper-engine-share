@@ -1,0 +1,1 @@
+#mirror{position:fixed;inset:0;z-index:6;background:var(--paper);display:flex;flex-direction:column}#mirror .head{padding:8px 12px;border-bottom:3px solid var(--ink)}#mirror iframe{flex:1;border:0;width:100%}

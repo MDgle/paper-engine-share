@@ -1,0 +1,12 @@
+/* PAPER ENGINE, combat: the sword button stands between the turn button and C (the compass has its one place for every game, engine/ui.css). */
+#bS{width:54px;height:54px;right:calc(max(22px,env(safe-area-inset-right)) + 76px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 138px);background:#5c6470;display:grid;place-items:center}
+#bS[aria-pressed=true]{background:#b8631b}
+:is(body.drive,body.away) #bS{visibility:hidden}
+:is(body.placing,body.petting) #bS{display:none}
+/* The D-pad, shown while the weapon is out, on the far left over the joystick: hold an arrow and press A. Size and place are placeholders. */
+#apad{position:fixed;z-index:5;left:max(10px,env(safe-area-inset-left));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 160px);width:132px;height:132px;display:grid;grid-template:repeat(3,44px)/repeat(3,44px);touch-action:none;user-select:none;-webkit-user-select:none}
+#apad[hidden]{display:none}
+#apad .pad{width:44px;height:44px;border:0;border-radius:10px;background:#2b2b30b0;display:grid;place-items:center;padding:0;box-shadow:0 2px 0 #0004;touch-action:none}
+#apad .pad:active{background:#2fb85a}
+#apad [data-d=up]{grid-area:1/2}#apad [data-d=left]{grid-area:2/1}#apad [data-d=right]{grid-area:2/3}#apad [data-d=down]{grid-area:3/2}
+:is(body.drive,body.away,body.placing,body.petting) #apad{display:none}
