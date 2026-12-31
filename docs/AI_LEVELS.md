@@ -7,7 +7,8 @@ This is the guide for an AI (or anyone) making a Paper Engine area without seein
 2. Run `node tools/plan.js AREA.js --text --svg AREA.svg` from the repo root. It prints every mistake and every clash with its coordinates, `--text` lists every building, door and thing in words, and `--svg` draws the area from above with grid numbers (`--png` gives the same picture as PNG if the Python package cairosvg is installed, and is skipped with a note if not). `--json OUT.json` writes the level as the engine reads it. Folders for what it writes are made if they aren't there. `node tools/plan.js --kinds` lists every kind, setting, animal, part of a look, event step and system, read from the engine.
 3. Look at the clashes and the picture, fix the list, run it again. Stop when it says `No clashes.`
 4. Make it a game: add `--game OUT.html` and the same run writes one HTML file to open in a browser and play (or open in the World editor, Menu, Open, to go on with it). The modules in `modules/` are loaded too, so an area may use their kinds. To name the game and switch systems on, the file returns a whole level instead of a list: `PE.Plan.make(list, {people: PE.People({})}).level`, then set `name`, `systems` and the world's lists as plain arrays: `story`, `items`, `talks`, `quests` (AGENTS.md shows how). The check reads them too.
-5. To look over an area someone made by hand, give `tools/plan.js` its level as JSON (a level has `wide`, `deep`, `start` and `things`). In the World editor, Menu, Check this area shows the same clashes and map.
+5. A world of several areas joined by Area Doors: the file returns `{name, systems, story, items, talks, quests, areas: {id: list, ...}}` (AGENTS.md shows how). Each area is checked with the world's lists, each door's `to` must be another area's id, and each door needs one back. `{kind: 'area', size, name, backdrop}` names an area and sets what stands far behind it.
+6. To look over an area someone made by hand, give `tools/plan.js` its level as JSON (a level has `wide`, `deep`, `start` and `things`). In the World editor, Menu, Check this area shows the same clashes and map.
 
 ## Coordinates
 - x runs east, z runs north. One unit is two feet. 0,0 is the south-west corner of the area.
@@ -55,7 +56,7 @@ module.exports = PE => [
 - fence: look (rail, chain, hedge, wall, glass), long
 - medtown: look (wall, gate, well, stall, fire, barrels, sign, banner), long
 - event: look (chest, sign, gate, item, none), when (a: press A; step: walk onto it), label, item. `ready: 'ending'` uses a ready-made one (chest, apple, door, gate, mat, cutscene, ending, tally).
-- way: a door to another area: to, long, by
+- way: a door to another area: to (the other area's id), long, by
 - bench, lamp, car, desk, dummy, rug: colour, and long where they have a length
 
 ## What the engine works out

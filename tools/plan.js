@@ -1,6 +1,6 @@
 // plan.js: an area written in code (engine/plan.js, the guide is docs/AI_LEVELS.md) built, checked and drawn from above without a browser, so whoever writes levels can see what they made.
 // node tools/plan.js AREA [--text] [--svg OUT.svg] [--png OUT.png] [--json OUT.json]. Run from the repo root. AREA: a .js file whose module.exports is a list of entries (PE.Plan.make), or a
-// function (PE) => that list, or a level; or a .json file holding either. It prints the mistakes and the clashes (exit 1 if there are any); --text: every building, door and thing in words;
+// function (PE) => that list, or a level, or a world of several areas ({name, systems, story, items, talks, quests, areas: {id: list or level}}); or a .json file holding any of them. It prints the mistakes and the clashes (exit 1 if there are any); --text: every building, door and thing in words;
 // --svg: the map; --png: the same as a picture (needs the Python package cairosvg: pip install cairosvg); --json: the level, as the engine and the World editor read it;
 // --game OUT.html: the area as a game, one HTML file to open in a browser and play (or open in the World editor, Menu, Open, to go on with it), made the way the editor's Save as a game makes it.
 // Folders for what it writes are made if they aren't there; a picture that can't be made (no cairosvg) is skipped with a line, and the rest is still written.
@@ -24,19 +24,42 @@ const [file, ...opt] = process.argv.slice(2), arg = k => { const i = opt.indexOf
 const write = (f, data) => { fs.mkdirSync(path.dirname(path.resolve(f)), {recursive: true}); fs.writeFileSync(f, data); };
 if (file === '--kinds') { console.log(kinds()); process.exit(0); }
 if (!file) { console.log('node tools/plan.js AREA [--text] [--svg OUT.svg] [--png OUT.png] [--json OUT.json] [--game OUT.html]'); process.exit(2); }
-const host = {people: PE.People({})}; let got = /\.js$/i.test(file) ? require(path.resolve(file)) : JSON.parse(fs.readFileSync(file, 'utf8')), level, errors = [];
-if (typeof got === 'function') got = got(PE); if (Array.isArray(got)) ({level, errors} = PE.Plan.make(got, host)); else level = got;
-for (const e of errors) console.log(`entry ${e.entry}${e.name ? ' (' + e.name + ')' : ''}: ${e.says}`);
-const c = PE.Plan.check(level, host); console.log(c.length ? c.map((q, i) => `${i + 1}. ${q.x == null ? '' : `at ${q.x},${q.z}: `}${q.says}`).join('\n') : 'No clashes.');
-if (opt.includes('--text')) console.log(PE.Plan.describe(level, host));
-if (arg('--json')) write(arg('--json'), JSON.stringify(level, null, 1));
-const svg = PE.Plan.map(level, host); if (arg('--svg')) write(arg('--svg'), svg);
-if (arg('--png')) { try { fs.mkdirSync(path.dirname(path.resolve(arg('--png'))), {recursive: true}); execFileSync('python3', ['-c', 'import sys, cairosvg; cairosvg.svg2png(bytestring=sys.stdin.buffer.read(), write_to=sys.argv[1])', arg('--png')], {input: svg, stdio: ['pipe', 'ignore', 'ignore']}); }
-  catch (_) { console.log(`The picture was skipped: it needs Python and its package cairosvg (pip install cairosvg). --svg ${arg('--png').replace(/\.png$/i, '.svg')} gives the same picture with nothing to install.`); } }
+const host = {people: PE.People({})}; let got = /\.js$/i.test(file) ? require(path.resolve(file)) : JSON.parse(fs.readFileSync(file, 'utf8'));
+if (typeof got === 'function') got = got(PE);
+// A world of several areas: {name, systems, story, items, talks, quests, areas: {id: an area's list or level, ...}}. The first area is where the game starts; each Area Door ({kind: 'way', to: 'an id'})
+// leads to another by its id, and you come out at that area's own door back. The world's name, systems and lists belong to the first area, which is how a saved game of several places keeps them.
+// Otherwise: an area's list, or a whole level, as before.
+const world = got && !Array.isArray(got) && got.areas && typeof got.areas === 'object' ? got : null, ids = world ? Object.keys(world.areas) : ['here'], lists = ['story', 'items', 'talks', 'quests'], areas = {};
+let errors = [], bad = 0;
+for (const id of ids) { const e = world ? world.areas[id] : got; let l; if (Array.isArray(e)) { const m = PE.Plan.make(e, host); l = m.level; for (const q of m.errors) errors.push({...q, area: world ? id : ''});
+    const a = e.find(q => q && q.kind === 'area'); if (a && a.name) l.name = String(a.name); if (a && a.backdrop) l.backdrop = a.backdrop; } else l = e;   // {kind: 'area', size, name, backdrop}: the area's name (the map, the doors) and what stands far behind it
+  if (world) { if (!/^\w{1,24}$/.test(id)) errors.push({entry: '-', area: id, says: `an area's id is up to 24 letters, numbers and _, like "market" ("${id}" isn't)`}); l.id = id; if (!l.name || l.name === 'Area') l.name = id; } areas[id] = l; }
+const level = areas[ids[0]];
+if (world) { if (world.name) level.world = String(world.name); for (const k of ['systems', ...lists, 'stats', 'battle', 'title', 'sound', 'combat', 'weapons', 'weapon']) if (world[k] != null) level[k] = world[k]; }
+for (const e of errors) console.log(`${e.area ? `area ${e.area}, ` : ''}entry ${e.entry}${e.name ? ' (' + e.name + ')' : ''}: ${e.says}`);
+// Each area is checked with the world's lists (a conversation a person in the second area holds is in the first area's list) and knows the other areas, so an Area Door's "to" is checked.
+// Then the world itself: every area can be come to by a door, and every door has one back (without it you would come out at that area's start, not by the door).
+const seen = id => world ? {...areas[id], ...Object.fromEntries(lists.filter(k => level[k] != null).map(k => [k, level[k]]))} : areas[id], hostIn = id => world ? {...host, levels: () => ids.filter(k => k !== id).map(k => [k, areas[k].name])} : host;
+const check = id => PE.Plan.check(seen(id), hostIn(id));
+const all = [];
+for (const id of ids) { const c = check(id); for (const q of c) all.push({...q, area: world ? id : ''}); }
+if (world) for (const id of ids) { const ways = areas[id].things.filter(s => s.kind === 'way' && s.to);
+  if (id !== ids[0] && !ids.some(k => k !== id && areas[k].things.some(s => s.kind === 'way' && s.to === id))) all.push({area: id, says: `no Area Door in another area leads to ${id}: nobody can come here`});
+  for (const w of ways) if (areas[w.to] && !areas[w.to].things.some(s => s.kind === 'way' && s.to === id)) all.push({area: id, x: w.x, z: w.z, says: `the door to ${w.to} has no door back in ${w.to}: put {kind: 'way', to: '${id}', ...} there, or you come out at ${w.to}'s start` }); }
+console.log(all.length ? all.map((q, i) => `${i + 1}. ${q.area ? `area ${q.area}, ` : ''}${q.x == null ? '' : `at ${q.x},${q.z}: `}${q.says}`).join('\n') : 'No clashes.');
+if (opt.includes('--text')) for (const id of ids) console.log((world ? `\n== Area ${id} (${areas[id].name})${id === ids[0] ? ', where the game starts' : ''}\n` : '') + PE.Plan.describe(seen(id), hostIn(id)));
+// --json and --game: the first area, with the others as its places (engine/save.js).
+const places = world ? Object.fromEntries(ids.slice(1).map(k => [k, areas[k]])) : {};
+if (arg('--json')) write(arg('--json'), JSON.stringify(world ? {...level, places} : level, null, 1));
+// --svg and --png: one picture an area; in a world each file is named after its area (town.svg becomes town-market.svg).
+const pic = (f, id) => world ? f.replace(/(\.\w+)$/, `-${id}$1`) : f;
+for (const id of ids) { const svg = PE.Plan.map(areas[id], host); if (arg('--svg')) write(pic(arg('--svg'), id), svg);
+  if (arg('--png')) { try { fs.mkdirSync(path.dirname(path.resolve(arg('--png'))), {recursive: true}); execFileSync('python3', ['-c', 'import sys, cairosvg; cairosvg.svg2png(bytestring=sys.stdin.buffer.read(), write_to=sys.argv[1])', pic(arg('--png'), id)], {input: svg, stdio: ['pipe', 'ignore', 'ignore']}); }
+    catch (_) { if (!bad++) console.log(`The picture was skipped: it needs Python and its package cairosvg (pip install cairosvg). --svg ${arg('--png').replace(/\.png$/i, '.svg')} gives the same picture with nothing to install.`); } } }
 // --game: engine/save.js reads every part from the page it is in ([data-part]); here they are given to it as such, read from the files.
 (async () => { if (arg('--game')) { document.querySelectorAll = q => q === '[data-part]' ? Object.entries(parts).map(([n, t]) => ({dataset: {part: n}, textContent: t})) : [];
-  const g = await PE.Save.make(level); write(arg('--game'), g.html); console.log(`The game: ${arg('--game')} (${g.size} KB). Open it in a browser to play it.`); }
-  process.exit(errors.length || c.length ? 1 : 0); })().catch(e => { console.log('The game could not be made: ' + e.message); process.exit(1); });
+  const g = await PE.Save.make(level, places, true); write(arg('--game'), g.html); console.log(`The game: ${arg('--game')} (${g.size} KB${g.places ? `, ${g.places + 1} areas` : ''}). Open it in a browser to play it.`); }
+  process.exit(errors.length || all.length ? 1 : 0); })().catch(e => { console.log('The game could not be made: ' + e.message); process.exit(1); });
 
 // kinds(): the reference an AI reads before writing an area: every kind with its settings and what each takes (as the World editor offers them), the animals, the parts of a look,
 // the event steps and checks, and the systems with their sorts. Read from the engine and the modules as they are now, so it is never out of date.

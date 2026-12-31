@@ -32,7 +32,7 @@ A module adds something to Paper Engine without changing the engine: a thing to 
 }
 ```
 - `engine`: the least engine version it needs (`PE.VERSION` in `engine/base.js`). A module that needs a newer engine is not loaded, and none of its code runs.
-- `example`: what it does for a player, told as an example. Every module has one; the Systems menu shows it.
+- `says`: what it is in a few words, 120 letters at most. `example`: what it does for a player, told as an example, 600 letters at most. Every module has one; the Systems menu shows it.
 - `files`: in the order they load. `needs`: other modules' ids, which load first; a module whose needs aren't here is not loaded.
 - `adds`: everything the module adds, by name. Adding something it doesn't name, or naming something no file adds, gets it refused.
 - `try`: ready-made things of the kinds it adds, as their settings. The Library and the Test environment's Modules sign place them, so every module has a ready-made one to try.
