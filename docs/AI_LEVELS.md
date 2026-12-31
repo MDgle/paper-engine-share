@@ -4,9 +4,9 @@ This is the guide for an AI (or anyone) making a Paper Engine area without seein
 
 ## The way to work
 1. Write the area as a list of entries in a `.js` file: `module.exports = PE => [ ... ]` (a function, so it can use loops and the engine's own lists), or `module.exports = [ ... ]`, or the same list as `.json`.
-2. Run `node tools/plan.js AREA.js --text --png AREA.png` from the repo root. It prints every mistake and every clash with its coordinates, `--text` lists every building, door and thing in words, and `--png` draws the area from above with grid numbers (`--svg` gives the same picture as SVG; `--png` needs the Python package cairosvg). `--json OUT.json` writes the level as the engine reads it.
+2. Run `node tools/plan.js AREA.js --text --svg AREA.svg` from the repo root. It prints every mistake and every clash with its coordinates, `--text` lists every building, door and thing in words, and `--svg` draws the area from above with grid numbers (`--png` gives the same picture as PNG if the Python package cairosvg is installed, and is skipped with a note if not). `--json OUT.json` writes the level as the engine reads it. Folders for what it writes are made if they aren't there. `node tools/plan.js --kinds` lists every kind, setting, animal, part of a look, event step and system, read from the engine.
 3. Look at the clashes and the picture, fix the list, run it again. Stop when it says `No clashes.`
-4. Make it a game: add `--game OUT.html` and the same run writes one HTML file to open in a browser and play (or open in the World editor, Menu, Open, to go on with it). The modules in `modules/` are loaded too, so an area may use their kinds. To name the game and switch systems on, the file returns a whole level instead of a list: `PE.Plan.make(list, {people: PE.People({})}).level`, then set `name`, `systems` and the world's lists (AGENTS.md shows how).
+4. Make it a game: add `--game OUT.html` and the same run writes one HTML file to open in a browser and play (or open in the World editor, Menu, Open, to go on with it). The modules in `modules/` are loaded too, so an area may use their kinds. To name the game and switch systems on, the file returns a whole level instead of a list: `PE.Plan.make(list, {people: PE.People({})}).level`, then set `name`, `systems` and the world's lists as plain arrays: `story`, `items`, `talks`, `quests` (AGENTS.md shows how). The check reads them too.
 5. To look over an area someone made by hand, give `tools/plan.js` its level as JSON (a level has `wide`, `deep`, `start` and `things`). In the World editor, Menu, Check this area shows the same clashes and map.
 
 ## Coordinates
@@ -18,11 +18,13 @@ This is the guide for an AI (or anyone) making a Paper Engine area without seein
 
 ## An entry
 ```js
-{kind, at: [x, z], name, size: [w, d] or one length, door: 'north' | 'south', runs: 'east' | 'north', faces: 'door' | 'back' | 'east' | 'west', in: 'Building name', says: '...', ready: '...', ...any setting of the kind}
+{kind, at: [x, z], name, size: [w, d] or one length, door: 'north' | 'south', runs: 'east' | 'north', faces: 'door' | 'back' | 'east' | 'west', in: 'Building name', says: '...', ready: '...',
+ animal: 'gull', figure: {person, hair, hat, top, bottom, dress, shoes, extra, colors, body}, old: true, ...any setting of the kind}
 ```
 - `kind` is one of the engine's kinds (below). `{kind: 'area', size: [100, 50]}` sets the size of the area (40 to 400 east, 14 to 320 north); `{kind: 'start', at: [50, 8]}` where you begin.
 - `name`: a building's or a person's name; for an event, the words on its button.
-- `size: [12, 8]` is width (east) by depth (north). One number is a length: a road, a fence, a bench, a counter, a tree's height.
+- `size: [12, 8]` is width (east) by depth (north): it sets the kind's `wide` and `deep`. One number is a length (`long`): a road, a fence, a bench, a counter; for a tree it is its height (`tall`).
+- `animal`: what an animal is, a breed of dog, cat or bird (`'gull'`, `'lab'`, `'siamese'`) or one of the others (`'horse'`, `'cow'`, `'fox'`), or `'dog'`, `'cat'`, `'bird'` for any one. `figure`: how a person or a fighter looks, by Paper Figure's parts; what it leaves out is picked at random. `old: true` gives grey hair. `node tools/plan.js --kinds` lists them all.
 - `runs` turns something long: a road, a fence, a bench, a door to another area. `faces` turns furniture: `door` (its front to the door, or south outside), `back`, `east`, `west`.
 - `says`: a person's line, or what a sign says when read. Any other setting of the kind is given as it is, like `colour: '#c0453d'`, `roam: 'near'`, `look: 'pine'`, an event's whole `ev`.
 
@@ -43,9 +45,9 @@ module.exports = PE => [
 ## Kinds and their settings
 - building: name, look (shop, works, tower, factory, house, hall, barn, church, trailer), wide 4 to 60, deep 4 to 40, high 4 to 10, floors, open (yes/no), colour, trim, awning, roof, inside (a ready-made inside), rotate
 - medhouse (medieval): name, look (timber, cottage, tavern, smithy, guild, chapel, stable, keep, watch, wizard, mushroom), wide, deep, high 4 to 16, open, colour, trim, roof, inside
-- person: name, says, roam (stay, near, far: a person in a building keeps to its room), talk (a conversation's id), sells, wares, knows
-- fighter: weapon, side (spar, foe), sees, back
-- animal: name, pet, roam
+- person: name, says, roam (stay, near, far: a person in a building keeps to its room), talk (a conversation's id), sells, wares, knows, and figure / old for the look
+- fighter: name, weapon (short, dagger, axe, bow ...), side (spar, foe), sees (2 to 30), back (never, enter, soon), ev (its loot: an event), waits (true: it stands and talks, with says or talk, until an event step `{do: 'fight', who: its name}`), and figure / old. It fights while the system combat (or battle) is on.
+- animal: animal (what it is), name, pet, roam
 - furniture (inside or out): what (bed, double, wardrobe, drawers, sofa, armchair, tv, lamp, plant, fridge, stove, sink, cupboard, bath, toilet, basin, table, chair, stool, pew, office, counter, shelf, rack, cooler, books, workbench, machine, crates, fireplace, barrel, chest, forge, anvil, trough, hay, weapons, throne, altar, pillar), long, colour.
 - patch (ground): look (grass, dry, crop, hay, lot, paved, dirt, gravel, sand, snow, water), wide, deep, round. Water stops people.
 - street: look (street, country, cobble, path), long, a and b (pavement each side: 0, 1.5, 3)
@@ -58,12 +60,11 @@ module.exports = PE => [
 
 ## What the engine works out
 - `PE.Plan.facts(level)`: every building's box, door, step out, room and what is inside it where it really stands; every other thing's box.
-- `PE.Plan.check(level)`: each clash as `{x, z, says}`: off the edge, in water, overlapping, a door blocked or opening off the edge or onto water, inside: something through a wall (the engine moves it in, and the check says where to), in the doorway or overlapping, and the start inside something.
+- `PE.Plan.check(level)`: each clash as `{x, z, says}`: off the edge, in water (unless its kind is `wet`), overlapping, a door blocked or opening off the edge or onto water, inside: something through a wall (the engine moves it in, and the check says where to), in the doorway or overlapping, and the start inside something. Then the mistakes the engine would otherwise drop or change without a word: a setting a kind doesn't have, a value it doesn't take (a tree that is `'oak'`), and a switch, number, item, conversation, line, step, check or person that an event, a conversation or a quest points at and isn't there (these may have no x and z). Last, everyone and everything that can't be walked to from the start: buildings, water, fences and walls wall things off.
 - `PE.Plan.describe(level)`: all of that in words, a line each.
 - `PE.Plan.map(level)`: the picture.
 
 ## What it doesn't do yet
 - Buildings face north or south only.
-- A person's look is drawn at random unless the entry gives one (`look`, as Paper Figure makes them).
-- The world's lists (switches and numbers, items, conversations, quests) are made in the Systems menu; an entry can point at one by its id (`talk c1`, `item i2`).
-- No bridges, rocks or cliffs.
+- No bridges, rocks or cliffs. A module's kind may be `wet` to stand in water.
+- Insides are not walked: the reach check stops at the step out of a door.

@@ -27,31 +27,37 @@ Most asks ("make me a fishing village", "a castle with a quest") are an **area w
      ...[10, 26, 42].map((x, i) => ({kind: 'building', look: 'house', name: `House ${i + 1}`, at: [x, 36], size: [12, 8], door: 'south'}))
    ];
    ```
-   x runs east and z runs north; one unit is two feet; 0,0 is the south-west corner. Every kind and its settings, how insides work and what the engine works out for you: **`docs/AI_LEVELS.md`**. Read it before you write.
-2. Run `node tools/plan.js areas/fishing_village.js --text --game games/fishing_village.html`. It prints every mistake and every clash with its coordinates, lists every building, door and thing in words, and writes the game. Add `--png games/fishing_village.png` for a picture from above (needs `pip install cairosvg`).
-3. Fix what it says and run it again until it says `No clashes.`
+   x runs east and z runs north; one unit is two feet; 0,0 is the south-west corner. How insides work and what the engine works out for you: **`docs/AI_LEVELS.md`**. Read it before you write. Every kind of thing, each setting and the words it takes, every animal, every part of a person's look, every event step and every system: **`node tools/plan.js --kinds`**, read from the engine itself.
+   Say what an animal is with `animal: 'gull'` (any breed of dog, cat or bird, or a horse, cow, fox...), and how a person or a fighter looks with `figure: {person: 'man', hair: 'horseshoe', top: 'flannel'}` and `old: true`; anything left out is picked at random.
+2. Run `node tools/plan.js areas/fishing_village.js --text --game games/fishing_village.html`. It prints every mistake and every clash with its coordinates, lists every building, door and thing in words, and writes the game (making the `games/` folder if it isn't there). For a picture from above add `--svg games/fishing_village.svg`; `--png` gives the same as a PNG if Python's cairosvg is installed, and is skipped with a note if it isn't.
+3. Fix what it says and run it again until it says `No clashes.` Besides things on top of each other, it says when a thing has a setting its kind doesn't have or a value it doesn't take, when an event, conversation or quest points at a switch, item, line or person that isn't there, and when someone or something can't be walked to from the start.
 4. Tell the person what you made and to open `games/fishing_village.html` in a browser to play it. To keep changing it by hand, they open the World editor, Menu, Open, and pick that file.
 
-**More than a list of things**: return a whole level instead, to give the game a name and switch systems on, or to add the world's lists (switches and numbers, items, conversations, quests):
+**More than a list of things**: return a whole level instead, to give the game a name and switch systems on, or to add the world's lists (switches and numbers, items, conversations, quests). Write the lists as plain arrays, so the check can tell you about a mistake in them:
 ```js
 module.exports = PE => {
-  const {level, errors} = PE.Plan.make([/* entries as above */], {people: PE.People({})});
+  const {level, errors} = PE.Plan.make([/* entries as above */
+    {kind: 'person', name: 'Old Tam', at: [74, 23], talk: 'c1', figure: {person: 'man', hair: 'horseshoe'}, old: true}], {people: PE.People({})});
   if (errors.length) throw new Error(JSON.stringify(errors));
   level.name = 'Fishing village';                       // the game's title
   level.systems = {pause: true, map: true, bag: true, story: true, items: true, dialogue: true, quests: true};
-  level.story = PE.Story.example();  level.items = PE.Items.example();
-  level.talks = PE.Dialogue.example();  level.quests = PE.Quests.example();
+  level.story = {switches: [{id: 's1', name: 'Asked about the net'}], numbers: []};
+  level.items = [{id: 'i1', name: 'Fishing net', look: 'box'}];
+  level.talks = [{id: 'c1', name: 'Old Tam', lines: [{id: 'l1', say: 'Lost my net.', steps: [{do: 'on', key: 's1'}]}]}];
+  level.quests = [{id: 'q1', name: "Tam's net", start: {is: 'on', key: 's1'}, steps: [{text: 'Find the net', done: {is: 'has', key: 'i1'}}]}];
   return level;
 };
 ```
-Each list's shape is described at the top of its file (`engine/story.js`, `engine/items.js`, `engine/dialogue.js`, `engine/quests.js`, `engine/events.js`), and its `example()` is a working one to copy and change. A person talks through a conversation with `talk: '<its id>'`. Every system's id is in `PE.SYS` (`engine/sys-*.js`, one file each).
+Each list's shape is described at the top of its file (`engine/story.js`, `engine/items.js`, `engine/dialogue.js`, `engine/quests.js`, `engine/events.js`), and its `example()` (`PE.Story.example()` and the rest) is a working one to copy and change. A person talks through a conversation with `talk: '<its id>'`. Money is given and taken by the event steps `give` and `take`. Every system's id, and the sorts some have (`defeat: 'over'`), is in `node tools/plan.js --kinds`.
+
+**A fight**: switch `combat: true` on (or `battle: true` for turn-based battles), and place `{kind: 'fighter', side: 'foe', name: 'Bandit', weapon: 'axe', ev: {then: [...]}}`: `ev` is what beating it does (its loot). An enemy with `waits: true` stands and talks (`says`, or `talk: 'c2'`) until an event step `{do: 'fight', who: 'Bandit'}` sets it on you, so a conversation can end in a fight.
 
 ## When the engine can't do it yet: a module
 A new kind of thing, a new system or a new event step is a **module**: one folder in `modules/`, which the World editor, the Test environment, the Library button and saved games find on their own. The rules are **`docs/MODULES.md`**; copy `modules/example_well/` (a well, two event steps and a Thirst system). In short:
 1. Pick an author name (small letters). Everything your module adds starts with it and an underscore: `yourname_boat`.
 2. Write `modules/yourname_boat/module.json` and its `.js` files. Each file's second line says what it needs: `// PART needs: base view placed`.
 3. Run `node tools/modules.js` until it says `ok` for yours; then `node tools/engine_modules_check.js`.
-4. Use its things in an area like any other kind (`{kind: 'yourname_boat', at: [20, 10]}`), and make the game with `tools/plan.js` as above.
+4. Use its things in an area like any other kind (`{kind: 'yourname_boat', at: [20, 10]}`), and make the game with `tools/plan.js` as above. A kind with `wet: true` may stand in water (a jetty, a boat).
 
 ## Rules
 - Make areas and modules; don't change `engine/` unless the person asks for a change to the engine itself. If the engine has a bug or can't do something, say so and suggest the change.

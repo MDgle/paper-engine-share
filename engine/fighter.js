@@ -5,7 +5,8 @@
 // An enemy (engine/kind-fighter.js, roadmap step 8) also has sees: how near you must come before it notices you (0: it always knows; once it has, it lets you go only twice as far off), and walks about
 // near where it stands until then; down(): it was beaten (its loot); vanish: it leaves the picture a moment after.
 // With Turn-based battles on (engine/sys-battle.js), an enemy that notices you starts a battle (host.battle) instead: won, it is beaten; lost or run from, it leaves you be for a few seconds.
-// PE.Fighter(host, {x, z, look, weapon, sees, down, vanish, name}) gives {c: the person, target (engine/combat.js: what a swing can hit; with hp, max, stance, broken, down), tick(dt), item(): them for the picture, over(g): their health,
+// waits: it stands where it is and leaves you be until provoke() (an event's fight step, engine/events.js) sets it on you; name: what a fight step calls it.
+// PE.Fighter(host, {x, z, look, weapon, sees, down, vanish, name, waits}) gives {c: the person, name, waiting, provoke(), target (engine/combat.js: what a swing can hit; with hp, max, stance, broken, down), tick(dt), item(): them for the picture, over(g): their health,
 // stance and the warning of a wind-up, painted over the picture, parried(), remove()}.
 // PART needs: base view people move weapon poses-sword combat
 PE.Fighter = (host, at) => {
@@ -37,12 +38,16 @@ PE.Fighter = (host, at) => {
   function wander(dt) { const i = {...still}; roamT -= dt; if (!roam && roamT <= 0) roam = [at.x + (Math.random() - .5) * 4, at.z + (Math.random() - .5) * 2]; if (roam) { const gx = roam[0] - c.x, gz = roam[1] - c.z, gd = Math.hypot(gx, gz); if (gd < .3 || c.hit) { roam = null; c.hit = null; roamT = 2 + Math.random() * 3; } else { i.x = gx / gd * .3; i.y = gz / gd * .3; if (Math.abs(gx) > .1) c.face = c.sx = Math.sign(gx); } } move.step(c, i, dt); }
   // pose(u): the swing's picture at u seconds of the move itself (engine/poses-sword.js).
   const pose = u => { c.frame = Poses.frame(KEY, Math.min(.999, u / MV.end)); c.doing = 'Swing a sword'; };
-  const o = {c, target, get state() { return state; }, get x() { return c.x; }, get z() { return c.z; },
+  let waiting = !!at.waits;
+  const o = {c, target, name: at.name || '', get state() { return state; }, get x() { return c.x; }, get z() { return c.z; }, get waiting() { return waiting; },
+    // provoke(): it has had words with you, and comes at you now (and starts a battle, with Turn-based battles on).
+    provoke() { if (state === 'down') return; waiting = false; calm = 0; aware = true; },
     // parried(): your guard went up just in time: with stances on it wears theirs hard and throws them open for a moment (or breaks it); without, it breaks them open at once.
     parried() { const S = Rule().stance; if (!S.on) return reel(); stance -= S.parry; stanceT = 0; if (stance <= 0) reel(); else { go('stun'); stunFor = .5; } },
     tick(dt) {
       t += dt; flash = Math.max(0, flash - dt); broken = Math.max(0, broken - dt); stanceT += dt; const S = Rule().stance; if (stanceT > S.wait && broken <= 0 && state !== 'down') stance = Math.min(S.max, stance + S.refill * dt);
       const dx = you.x - c.x, dz = you.z - c.z, d = Math.hypot(dx, dz) || 1, far = W.reach() * W.stats.reach;
+      if (waiting) { aware = false; if (state !== 'down') { go('idle'); c.frame = Poses.frame('stand', 0); c.face = c.sx = Math.sign(dx) || c.face; } return; }
       calm = Math.max(0, calm - dt); aware = !at.sees || calm <= 0 && (d < at.sees || aware && d < at.sees * 2);
       if (at.sees && aware && state !== 'down' && host.battle && host.systems && host.systems.on('battle')) { if (!host.battle.on) host.battle.start(o, at.name || 'Enemy', won => { if (won) target.hurt({n: 1e6, way: [0, 0]}); else { calm = 4; aware = false; } }); c.frame = Poses.frame('stand', 0); return; }
       const fight = host.combat && !host.combat.beaten && state !== 'down' && aware;

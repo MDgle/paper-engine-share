@@ -3,8 +3,9 @@
 window.PE = window.PE || {};
 // VERSION: the engine's version. A module says the least it needs in its module.json ("engine"); one that needs a newer engine is not loaded (engine/modules.js, docs/MODULES.md).
 // Raise the second number when something is added that a module may use, the first when something a module may use changes or goes.
-PE.VERSION = '0.1.0';
+PE.VERSION = '0.2.0';
 (() => {
+  const KEPT = new Map();   // what Keep couldn't put on the phone, kept while the page is open
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
   // The paper look: INK draws every edge, PAPER is the page.
   Object.assign(PE, {clamp, mix, INK: '#232034', PAPER: '#fbf6e9',
@@ -17,10 +18,12 @@ PE.VERSION = '0.1.0';
         if (w.PE_INLINE && w.PE_INLINE[name]) return w.PE_INLINE[name].replace(/@@PART:([\w.-]+)@@/g, (_, n) => w.PE_PARTS && w.PE_PARTS[n] != null ? w.PE_PARTS[n] : w.document.querySelector(`[data-part="${n}"]`).textContent);
       } catch (_) {}
     },
-    // Keep(prefix): what a game keeps on the phone: get(name, if there is none), set(name, value). works(): false where the browser keeps nothing.
+    // Keep(prefix): what a game keeps on the phone: get(name, if there is none), set(name, value): false if the phone wouldn't keep it. works(): false where the browser keeps nothing.
+    // Where the browser won't keep anything (a private window, a page in a frame that may not store), what is set is kept in memory instead (KEPT), so money, items and the rest still
+    // work while the game is open; they are only lost when it closes.
     Keep: prefix => ({
-      get(k, d) { try { const v = localStorage.getItem(prefix + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
-      clear() { try { for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k); } catch (_) {} },
-      set(k, v) { try { localStorage.setItem(prefix + k, JSON.stringify(v)); return true; } catch (_) { return false; } },
-      works() { return this.set('try', 1) && this.get('try', 0) === 1; }})});
+      get(k, d) { if (KEPT.has(prefix + k)) return JSON.parse(KEPT.get(prefix + k)); try { const v = localStorage.getItem(prefix + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+      clear() { for (const k of [...KEPT.keys()]) if (k.startsWith(prefix)) KEPT.delete(k); try { for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k); } catch (_) {} },
+      set(k, v) { const t = JSON.stringify(v); try { localStorage.setItem(prefix + k, t); KEPT.delete(prefix + k); return true; } catch (_) { KEPT.set(prefix + k, t); return false; } },
+      works() { try { localStorage.setItem(prefix + 'try', '1'); return localStorage.getItem(prefix + 'try') === '1'; } catch (_) { return false; } }})});
 })();

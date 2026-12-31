@@ -38,4 +38,32 @@ const B = (name, x, z, w, d, more = {}) => ({kind: 'building', look: 'house', na
 { const l = build([{kind: 'street', at: [30, 5], size: 60, runs: 'east'}, {kind: 'fence', at: [5, 20], size: 8, runs: 'north'}, {kind: 'furniture', what: 'bed', at: [10, 10], faces: 'west'}]).level; ok(l.things[0].turn === 0 && l.things[1].turn === 1 && l.things[1].long === 8 && l.things[2].turn === 3, 'runs and faces turn things, size is a length'); }
 { fs.writeFileSync('/tmp/plan-area.js', 'module.exports = PE => [{kind: "area", size: [60, 30]}, ...[10, 25, 40].map((x, i) => ({kind: "building", look: "house", name: "House " + i, at: [x, 15], size: [8, 6]}))];');
   const r = require('child_process').spawnSync('node', [path.join(__dirname, 'plan.js'), '/tmp/plan-area.js', '--text']); ok(r.status === 0 && String(r.stdout).includes('House 2'), 'tools/plan.js builds an area written as a function in a .js file ' + String(r.stdout).slice(0, 120)); }
+// The cold test of the share repo (2026-12-31): what a fresh AI got wrong without a word, and what stopped it.
+{ const m = build([{kind: 'area', size: [60, 40]}, {kind: 'start', at: [5, 5]}, {kind: 'tree', look: 'oak', at: [20, 20]}, {kind: 'person', name: 'Ann', at: [10, 10], colour: '#ffffff', talk: 'c9'},
+    {kind: 'fence', look: 'wall', at: [40, 20], size: 40, runs: 'north'}, {kind: 'person', name: 'Locked', at: [50, 20], says: 'hi'},
+    {kind: 'event', look: 'chest', at: [15, 15], ev: {if: {is: 'on', key: 's9'}, then: [{do: 'gian', key: 'i1'}, {do: 'gain', key: 'zz'}, {do: 'fight', who: 'Nobody'}]}},
+    {kind: 'animal', animal: 'gull', at: [25, 8]}, {kind: 'person', name: 'Tam', figure: {person: 'man', hair: 'horseshoe', top: 'flannel'}, old: true, at: [30, 8], says: 'hi'},
+    {kind: 'fighter', name: 'Boss', side: 'foe', waits: true, says: 'Leave.', at: [30, 30]}]), l = m.level;
+  l.talks = [{id: 'c1', name: 'X', lines: [{id: 'l1', say: 'hi', next: 'l7', answers: [{text: 'a', to: 'l9', if: {is: 'has', key: 'i8'}, steps: [{do: 'fight', who: 'Boss'}]}]}]}];
+  l.quests = [{id: 'q1', name: 'Q', start: {is: 'atleast', key: 'n7', n: 1}, steps: [{text: 's', done: {is: 'onn', key: 's1'}}]}];
+  ok(!m.errors.length, 'animal, figure and old are words an entry may use ' + JSON.stringify(m.errors));
+  const g = l.things.find(s => s.kind === 'animal'), tam = l.things.find(s => s.name === 'Tam'); ok(g.beast.kind === 'bird' && /gull/i.test(g.beast.name), 'animal: gull is a gull, not a dog (' + g.beast.kind + ')');
+  ok(tam.look.person === 'man' && tam.look.hair === 'horseshoe' && tam.look.top === 'flannel' && tam.look.colors.hair === '#c9c7c0', 'figure sets the parts named, and old makes the hair grey');
+  for (const w of ['look "oak" isn\'t one it takes', 'has no setting "colour"', 'no conversation "c9"', 'no switch "s9"', 'no step is called "gian"', 'no item "zz"', 'no fighter is called "Nobody"', 'no line "l7"', 'no line "l9"', 'no item "i8"', 'no number "n7"', 'no check is called "onn"', 'Locked can\'t be reached'])
+    ok(says(l, w), 'the check says: ' + w);
+  ok(!says(l, 'Boss'), 'a fight step that names a fighter there is is fine, and a fighter may have a name, wait and talk');
+  const e = P.make([{kind: 'animal', animal: 'dragon', at: [5, 5]}, {kind: 'person', figure: {hair: 'rainbow'}, at: [6, 6]}, {kind: 'tree', animal: 'gull', at: [7, 7]}], host).errors.map(q => q.says).join(' | ');
+  ok(/No animal is called "dragon"/.test(e) && /hair "rainbow"/.test(e) && /isn't one/.test(e), 'an animal or a part that isn\'t there is a mistake that lists what is: ' + e.slice(0, 80));
+  PE.Kinds.zz_jetty = {name: 'Jetty', turns: 1, wet: true, fresh: () => ({}), size: () => [3, 3]}; const w = build([{kind: 'area', size: [40, 20]}, {kind: 'patch', look: 'water', at: [20, 5], size: [40, 10]}, {kind: 'zz_jetty', at: [20, 9]}, {kind: 'lamp', at: [10, 9]}, {kind: 'start', at: [20, 15]}]).level;
+  ok(!says(w, 'Jetty stands in water') && says(w, 'stands in water'), 'a kind that is wet may stand in water; a lamp may not'); delete PE.Kinds.zz_jetty;
+  const ex = build(P.EXAMPLE).level; ok(!P.check(ex, host).length, 'the example still has nothing to say about it');
+}
+// tools/plan.js: makes the folders it writes into, and a picture it can't make doesn't stop the game.
+{ const d = '/tmp/plan-out-' + process.pid, r = require('child_process').spawnSync('node', [path.join(__dirname, 'plan.js'), '/tmp/plan-area.js', '--game', d + '/games/a.html', '--svg', d + '/pics/a.svg', '--png', d + '/pics/a.png'], {cwd: path.join(__dirname, '..')});
+  ok(fs.existsSync(d + '/games/a.html') && fs.existsSync(d + '/pics/a.svg'), 'the game and the map are written into folders that weren\'t there');
+  ok(fs.existsSync(d + '/pics/a.png') || /picture was skipped/.test(String(r.stdout)), 'without cairosvg the picture is skipped with a line, not a crash ' + String(r.stderr).slice(0, 100));
+  const k = require('child_process').spawnSync('node', [path.join(__dirname, 'plan.js'), '--kinds']); ok(k.status === 0 && /ANIMALS/.test(k.stdout) && /SYSTEMS/.test(k.stdout) && /weapon: Weapon = short/.test(k.stdout), '--kinds lists every kind, animal, look, step and system'); }
+// Keep: where the browser keeps nothing, what is set is kept in memory while the page is open (money, items).
+{ const was = global.localStorage; global.localStorage = {getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); }, removeItem() {}};
+  const K = PE.Keep('zz-'); K.set('cash', 12); ok(K.get('cash', 0) === 12 && !K.works(), 'money set where nothing can be stored is still there while the game is open'); K.clear(); ok(K.get('cash', 0) === 0, 'and Reset clears it'); global.localStorage = was; }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

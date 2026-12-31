@@ -10,9 +10,40 @@ PE.Plan = (() => {
   const FACES = {door: 0, south: 0, front: 0, east: 1, back: 2, north: 2, west: 3};
   const r2 = n => Math.round(n * 100) / 100, low = s => String(s || '').trim().toLowerCase();
 
+  // animals(host): every animal there is to name in an entry's animal, by group: {dogs, cats, birds, others}. Each dog, cat and bird is a breed (any one: 'dog', 'cat' or 'bird').
+  function animals(host) {
+    const p = PE.Kinds.animal.pets(host || {}), A = PE.animalKit ? PE.animalKit().Animal.ANIMALS : {};
+    return {dogs: Object.keys(p.breeds('dog')), cats: Object.keys(p.breeds('cat')), birds: Object.keys(p.breeds('bird')), others: Object.keys(A).filter(k => !/^(cat|husky)$/.test(k))};
+  }
+  // beastOf(v, host): an animal's look from a word: a breed of dog, cat or bird (by its key or its name), 'dog', 'cat' or 'bird' for any one, or one of the other animals. {beast} or {error}.
+  function beastOf(v, host) {
+    const p = PE.Kinds.animal.pets(host), w = low(v), A = PE.animalKit ? PE.animalKit().Animal.ANIMALS : {};
+    for (const k of ['dog', 'cat', 'bird']) {
+      if (w === k) return {beast: p.random(k)}; const B = p.breeds(k);
+      if (Object.hasOwn(B, w)) return {beast: p.plain(k, w)}; const n = Object.entries(B).find(([, b]) => low(b.name) === w); if (n) return {beast: p.plain(k, n[0])};
+    }
+    if (Object.hasOwn(A, w)) return {beast: p.beast({kind: w})};
+    const a = animals(host); return {error: `No animal is called "${v}". Say dog, cat or bird for any one, a breed (dogs: ${a.dogs.join(' ')}; cats: ${a.cats.join(' ')}; birds: ${a.birds.join(' ')}), or one of ${a.others.join(' ')}`};
+  }
+  // figureOf(f, old, host): a person's look from Paper Figure's parts by name; what f leaves out is picked at random. old: grey hair. {look} or {error}, the error naming what each part may be.
+  function figureOf(f, old, host) {
+    const F = window.FF && window.FF.Figure; if (!F || !host.people) return {error: 'looks need Paper Figure, which is not loaded here'};
+    const PARTS = {person: {man: 1, woman: 1}, hair: F.HAIRS, hat: F.HATS, top: F.TOPS, bottom: F.BOTTOMS, dress: {none: 1, ...F.DRESSES}, shoes: F.SHOES, extra: F.EXTRAS};
+    if (!f || typeof f !== 'object') return {error: 'figure is a list of parts, like {person: "woman", hair: "bun"}'};
+    const o = host.people.someone(); if (f.person && f.person !== o.person) { o.person = f.person; o.dress = 'none'; }
+    for (const [k, v] of Object.entries(f)) {
+      if (k === 'colors' || k === 'body') { if (!v || typeof v !== 'object') return {error: `${k} is a list, like {hair: "#888888"}`}; for (const [c, x] of Object.entries(v)) { if (k === 'colors' && !/^#[0-9a-f]{6}$/i.test(String(x))) return {error: `colour ${c} must be like #a1b2c3`}; if (k === 'body' && !(c in F.SLIDERS)) return {error: `body has no "${c}" (it has ${Object.keys(F.SLIDERS).join(' ')})`}; } o[k] = {...o[k], ...v}; continue; }
+      if (!PARTS[k]) return {error: `a figure has no "${k}" (it has ${[...Object.keys(PARTS), 'colors', 'body'].join(' ')})`};
+      if (!Object.hasOwn(PARTS[k], v)) return {error: `${k} "${v}" isn't one there is (${Object.keys(PARTS[k]).join(' ')})`};
+      o[k] = v;
+    }
+    if (old && !(f.colors && f.colors.hair)) o.colors = {...o.colors, hair: '#c9c7c0'};
+    return {look: host.people.look(o)};
+  }
   // make(list, host): the entries as settings the engine places, the things in buildings put in their lists. An entry: {kind: one of PE.Kinds, at: [x, z], name, size: [w, d] or a length,
   // door: 'north' or 'south' (a building), runs: 'east' or 'north' (something long), faces: 'door', 'back', 'east' or 'west' (furniture), in: a building's name (then at is inside it),
-  // says: a person's line or what a sign says, ready: one of an event's ready-made ones, ...any of the kind's own settings}; {kind: 'area', size: [w, d]} and {kind: 'start', at: [x, z]}.
+  // says: a person's line or what a sign says, ready: one of an event's ready-made ones, animal: what an animal is ('gull', 'horse', 'lab'), figure: how a person or a fighter looks, by Paper
+  // Figure's parts ({person: 'woman', hair: 'bun', top: 'flannel', colors: {...}}; the rest at random), old: true for grey hair, ...any of the kind's own settings}; {kind: 'area', size: [w, d]} and {kind: 'start', at: [x, z]}.
   function make(list, host) {
     const errors = [], things = [], inside = [], level = {v: PE.Level && PE.Level.V || 1, name: 'Area', wide: 120, deep: 26, start: null, things}, by = {}, bad = (e, says) => errors.push({entry: list.indexOf(e), name: e.name, says});
     for (const e of Array.isArray(list) ? list : []) {
@@ -22,13 +53,15 @@ PE.Plan = (() => {
       const K = PE.Kinds[e.kind]; if (!K) { bad(e, `Nothing is called "${e.kind}"`); continue; }
       if (!Array.isArray(e.at) || e.at.length !== 2 || !e.at.every(Number.isFinite)) { bad(e, `${e.name || e.kind} has no place: give it at east,north`); continue; }
       if (e.ready != null && !PE.Kinds.event.READY[e.ready]) { bad(e, `No ready-made event is called ${e.ready}`); continue; }
-      const {kind, name, at, size, door, runs, faces, ready, says, in: within, ...rest} = e, s = {...K.fresh(host), ...(ready ? PE.Kinds.event.READY[ready][1] : {}), ...rest, kind, x: r2(at[0]), z: r2(at[1])};
+      const {kind, name, at, size, door, runs, faces, ready, says, in: within, animal, figure, old, ...rest} = e, s = {...K.fresh(host), ...(ready ? PE.Kinds.event.READY[ready][1] : {}), ...rest, kind, x: r2(at[0]), z: r2(at[1])};
       if (name != null) { if (kind === 'event') s.label = String(name); else s.name = String(name); }
       if (size != null) { const [w, d] = Array.isArray(size) ? size : [size, size]; if ('wide' in s && 'deep' in s && kind !== 'furniture') { s.wide = w; s.deep = d; } else if ('long' in s) { s.long = w; if (Array.isArray(size) && 'deep' in s) s.deep = d; } else if ('tall' in s) s.tall = w; }
       if (door != null) { const d = low(door); if (!HOUSES.includes(kind)) bad(e, `Only a building has a door; turn ${kind} with runs or faces`); else if (d === 'south' || d === 'north') s.turn = d === 'north' ? 1 : 0; else bad(e, `${name || 'A building'}: doors can face only north or south for now`); }
       if (runs != null) { const d = low(runs); if (K.turns !== 2 || HOUSES.includes(kind)) bad(e, `${kind} doesn't run any way: it has ${HOUSES.includes(kind) ? 'a door' : 'no length'}`); else if (d === 'east' || d === 'west' || d === 'north' || d === 'south') s.turn = /north|south/.test(d) ? 1 : 0; else bad(e, 'runs takes east or north'); }
       if (faces != null) { const d = low(faces); if (!(d in FACES)) bad(e, 'faces takes door, back, east or west (or north and south)'); else if (K.turns === 4) s.turn = FACES[d]; else if (K.turns === 2 && !HOUSES.includes(kind)) s.turn = FACES[d] % 2; }
       if (says != null) { if (kind === 'person') { s.talk = 'line'; s.says = String(says); } else if (kind === 'event') { s.ev = {then: [{do: 'say', text: String(says)}]}; if (!s.label) s.label = s.look === 'sign' ? 'Read the sign' : 'Look'; } else s.says = String(says); }
+      if (animal != null) { if (kind !== 'animal') bad(e, `animal says what an animal is; ${kind} isn't one`); else { const b = beastOf(animal, host); if (b.error) bad(e, b.error); else s.beast = b.beast; } }
+      if (figure != null || old != null) { if (!K.dressed) bad(e, `figure and old are for a person or a fighter, not ${kind}`); else { const r = figureOf(figure || {}, old, host); if (r.error) bad(e, `${name || kind}: ${r.error}`); else s.look = r.look; } }
       if (s.turn == null) s.turn = 0;
       if (within != null) { if (!K.indoors) bad(e, `A ${K.name.toLowerCase()} can't stand inside a building`); else inside.push([e, s, String(within)]); continue; }
       things.push(s); if (HOUSES.includes(kind) && s.name) { const k = low(s.name); if (by[k]) bad(e, `Two buildings are called ${s.name}: "in" goes to the first`); else by[k] = s; }
@@ -63,12 +96,14 @@ PE.Plan = (() => {
     const h = hostFor(level, host), l = level.things || [];
     return {wide: level.wide, deep: level.deep, start: level.start, buildings: l.filter(s => HOUSES.includes(s.kind)).map(s => house(s, h)), things: l.filter(s => !HOUSES.includes(s.kind) && PE.Kinds[s.kind]).map(s => ({set: s, name: call(s), box: box(s, h)}))};
   }
-  // check(level, host): what clashes, each {x, z: where, says: in words}. Off the edge, in water, overlapping, a door blocked, or inside: through a wall or in the doorway.
+  // check(level, host): what clashes, each {x, z: where, says: in words}. Off the edge, in water (unless its kind is wet: a jetty), overlapping, a door blocked, or inside: through a wall
+  // or in the doorway; then a setting a kind doesn't have or a value it doesn't take (settings), what the lists and events point at that isn't there (refs; these may have no x and z),
+  // and who and what can't be walked to from the start (reach).
   function check(level, host) {
     const f = facts(level, host), out = [], put = (x, z, says) => out.push({x: r2(x), z: r2(z), says}), mid = b => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2], edge = {x0: 0, x1: level.wide, z0: 0, z1: level.deep};
     const stand = [...f.buildings.map(b => ({name: b.name || 'A building', box: b.box, house: b})), ...f.things.filter(t => !flat(t.set)).map(t => ({...t, name: t.name}))], pools = f.things.filter(t => water(t.set));
     for (const t of [...stand, ...f.things.filter(t => flat(t.set))]) if (!holds(edge, t.box)) put(...mid(t.box), `${t.name} goes past the edge of the area`);
-    for (const t of stand) for (const p of pools) if (meets(t.box, p.box)) put(...mid(t.box), `${t.name} stands in water`);
+    for (const t of stand) if (!(t.set && PE.Kinds[t.set.kind].wet)) for (const p of pools) if (meets(t.box, p.box)) put(...mid(t.box), `${t.name} stands in water`);
     for (let i = 0; i < stand.length; i++) for (let j = i + 1; j < stand.length; j++) { const a = stand[i], b = stand[j]; if (meets(a.box, b.box)) { const x0 = Math.max(a.box.x0, b.box.x0), x1 = Math.min(a.box.x1, b.box.x1), z0 = Math.max(a.box.z0, b.box.z0), z1 = Math.min(a.box.z1, b.box.z1); put((x0 + x1) / 2, (z0 + z1) / 2, `${a.name} and ${b.name} overlap`); } }
     for (const b of f.buildings) {
       if (!b.goes) continue; const who = b.name || 'a building';
@@ -78,7 +113,75 @@ PE.Plan = (() => {
       for (const q of b.inside) { const flatq = PE.Kinds[q.set.kind].ground; if (q.moved) put(q.set.x, q.set.z, `${q.name} in ${who} was written at ${q.asked.x},${q.asked.z}, through a wall: it is moved in to ${q.set.x},${q.set.z}`); else if (!holds(b.room, q.box)) put(...mid(q.box), `${q.name} in ${who} goes through a wall`); if (!flatq && meets(q.box, b.hall)) put(...mid(q.box), `${q.name} in ${who} stands in the doorway`); }
       const solid = b.inside.filter(q => !PE.Kinds[q.set.kind].ground); for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) if (meets(solid[i].box, solid[j].box)) put(...mid(solid[i].box), `${solid[i].name} and ${solid[j].name} in ${who} overlap`);
     }
-    const s = level.start; if (s) { const me = {x0: s.x - .4, x1: s.x + .4, z0: s.z - .4, z1: s.z + .4}; if (!holds(edge, me)) put(s.x, s.z, 'The start is off the area'); for (const t of stand) if (meets(t.box, me)) put(s.x, s.z, `The start is inside ${t.name}`); for (const p of pools) if (meets(p.box, me)) put(s.x, s.z, 'The start is in water'); }
+    const s = level.start; let free = !!s; if (s) { const me = {x0: s.x - .4, x1: s.x + .4, z0: s.z - .4, z1: s.z + .4}; if (!holds(edge, me)) { put(s.x, s.z, 'The start is off the area'); free = false; } for (const t of stand) if (meets(t.box, me)) { put(s.x, s.z, `The start is inside ${t.name}`); free = false; } for (const p of pools) if (meets(p.box, me)) { put(s.x, s.z, 'The start is in water'); free = false; } }
+    const h = {...hostFor(level, host), level};
+    for (const q of [...settings(level, h), ...refs(level), ...(free ? reach(level, f) : [])]) out.push(q);
+    return out;
+  }
+  // settings(level, h): every thing, outside or in a building, with a setting its kind doesn't have, or a setting it has given a value the kind doesn't take; the engine would
+  // otherwise drop or change it without a word. Each {x, z, says}. Settings the engine keeps for itself (META) are always fine.
+  const META = new Set(['kind', 'x', 'z', 'turn', 'name', 'label', 'within', 'inside', 'ev', 'key']);
+  function settings(level, h) {
+    const out = [];
+    const one = (s, at) => {
+      const K = PE.Kinds[s.kind]; if (!K) return; let fresh = {}, opts = []; try { fresh = K.fresh ? K.fresh(h) : {}; opts = K.options ? K.options(h) : []; } catch (_) { return; }
+      const known = new Set([...META, ...Object.keys(fresh || {}), ...opts.map(o => o.k)]), who = call(s), put = says => out.push({x: at.x, z: at.z, says});
+      for (const k of Object.keys(s)) if (!known.has(k)) put(`${who} has no setting "${k}": a ${K.name.toLowerCase()} has ${[...known].filter(q => !META.has(q) || q === 'name').join(', ')}`);
+      for (const o of opts) {
+        if (!Object.hasOwn(s, o.k) || s[o.k] == null) continue; const v = s[o.k];
+        // a pick it doesn't offer (a conversation that isn't there is said by refs instead)
+        if (o.type === 'pick' && typeof o.list === 'function' && o.k !== 'talk') { let l; try { l = o.list(s); } catch (_) { continue; } if (Array.isArray(l) && l.length && !l.some(q => q[0] === v)) put(`${who}: ${o.k} "${v}" isn't one it takes (${l.slice(0, 60).map(q => q[0]).join(', ')})`); }
+        else if (o.type === 'size' && Number.isFinite(o.min) && Number.isFinite(o.max) && !(typeof v === 'number' && v >= o.min - 1e-9 && v <= o.max + 1e-9)) put(`${who}: ${o.k} ${JSON.stringify(v)} must be a number from ${o.min} to ${o.max}`);
+        else if (o.type === 'yes' && typeof v !== 'boolean') put(`${who}: ${o.k} must be true or false`);
+        else if (o.type === 'colour' && !/^#[0-9a-f]{6}$/i.test(String(v))) put(`${who}: ${o.k} must be a colour like #c0453d`);
+      }
+    };
+    for (const s of level.things || []) { one(s, s); if (Array.isArray(s.within)) for (const q of s.within) one(q, s); }
+    return out;
+  }
+  // refs(level): what the world's lists and the things' events point at that isn't there: a switch, number, item, conversation, line or person that no list has, a step or a check the
+  // engine doesn't know (it would drop it without a word). Each {says}, with no place when it is in a list. The lists are the level's own, or the examples the engine falls back on.
+  function refs(level) {
+    const out = [], put = (says, at) => out.push(at ? {x: at.x, z: at.z, says} : {says}), arr = (v, d) => Array.isArray(v) ? v : d;
+    const St = PE.Story.read(level.story || PE.Story.example()), It = PE.Items ? PE.Items.read(level.items || PE.Items.example()) : [], Tk = arr(level.talks, PE.Dialogue ? PE.Dialogue.example() : []);
+    const ids = l => new Set(l.flatMap(q => [q.id, low(q.name)])), SW = ids(St.switches), NU = ids(St.numbers), IT = ids(It), has = (set, k) => set.has(k) || set.has(low(k));
+    const all = [...(level.things || []), ...(level.things || []).flatMap(s => Array.isArray(s.within) ? s.within : [])], who = new Set(all.filter(s => s.name).map(s => low(s.name))), foes = new Set(all.filter(s => s.kind === 'fighter' && s.name).map(s => low(s.name)));
+    const DO = new Set(PE.Events.all().map(d => d[0])), IF = new Set(PE.Events.IF.map(d => d[0]));
+    const kinds = {on: [SW, 'switch'], off: [SW, 'switch'], atleast: [NU, 'number'], below: [NU, 'number'], has: [IT, 'item'], hasnt: [IT, 'item'], add: [NU, 'number'], put: [NU, 'number'], gain: [IT, 'item'], lose: [IT, 'item']};
+    const cond = (c, where, at) => { if (!c) return; if (typeof c !== 'object') return put(`${where}: a check is a list like {is: 'on', key: 's1'}`, at); const is = c.is || 'always'; if (!IF.has(is)) return put(`${where}: no check is called "${is}" (checks: ${[...IF].join(', ')})`, at); const q = kinds[is]; if (q && !has(q[0], String(c.key || ''))) put(`${where}: no ${q[1]} "${c.key || ''}" in the world's list`, at); };
+    const steps = (l, where, at) => { for (const s of arr(l, [])) {
+      if (!s || typeof s !== 'object' || !s.do) { put(`${where}: a step has no do`, at); continue; }
+      if (!DO.has(s.do)) { put(`${where}: no step is called "${s.do}" (steps: ${[...DO].join(', ')})`, at); continue; }
+      const q = kinds[s.do]; if (q && !has(q[0], String(s.key || ''))) put(`${where}: step ${s.do}: no ${q[1]} "${s.key || ''}" in the world's list`, at);
+      const M = Object.hasOwn(PE.Events.STEPS, s.do) && PE.Events.STEPS[s.do]; if (M) for (const fl of M.fields || []) { const t = {switch: [SW, 'switch'], count: [NU, 'number'], item: [IT, 'item']}[fl.type]; if (t && !has(t[0], String(s[fl.k] || ''))) put(`${where}: step ${s.do}: no ${t[1]} "${s[fl.k] || ''}" in the world's list`, at); }
+      if (s.do === 'fight' && !foes.has(low(s.who))) put(`${where}: step fight: no fighter is called "${s.who || ''}"`, at);
+      if (/^(walk|look)$/.test(s.do) && s.who && low(s.who) !== 'you' && !who.has(low(s.who))) put(`${where}: step ${s.do}: nobody is called "${s.who}"`, at);
+      if (s.do === 'say' && s.who && !who.has(low(s.who))) put(`${where}: step say: nobody is called "${s.who}"`, at);
+    } };
+    const ev = (e, where, at) => { if (!e) return; if (typeof e !== 'object') return put(`${where}: an event is a list like {then: [...]}`, at); cond(e.if, where, at); steps(e.then, where, at); steps(e.else, where, at); };
+    for (const s of all) { const at = Number.isFinite(s.x) && (level.things || []).includes(s) ? s : null, name = call(s);
+      if (s.kind === 'event' || s.kind === 'fighter') ev(s.ev, name, at);
+      if ((s.kind === 'person' || s.kind === 'fighter') && s.talk && s.talk !== 'line' && !Tk.some(c => c && (c.id === s.talk || low(c.name) === low(s.talk)))) put(`${name}: no conversation "${s.talk}" in the world's list`, at);
+      if (s.kind === 'event' && s.look === 'item' && s.item && !has(IT, s.item)) put(`${name}: no item "${s.item}" in the world's list`, at); }
+    for (const c of Tk) { if (!c || typeof c !== 'object') continue; const lines = arr(c.lines, []), L = new Set(lines.map((l, i) => l && l.id || 'l' + (i + 1))), w = `Conversation ${c.name || c.id}`, to = (v, where) => { if (v && !L.has(v)) put(`${where}: no line "${v}"`); };
+      for (const o of arr(c.open, [])) { cond(o.if, w); to(o.to, w + ', opening'); }
+      for (const l of lines) { if (!l) continue; const lw = `${w}, line ${l.id}`; steps(l.steps, lw); to(l.next, lw); for (const a of arr(l.answers, [])) { if (!a) continue; cond(a.if, `${lw}, answer "${a.text || ''}"`); steps(a.steps, `${lw}, answer "${a.text || ''}"`); to(a.to, `${lw}, answer "${a.text || ''}"`); } } }
+    for (const q of arr(level.items, [])) if (q && q.use) ev(q.use, `Item ${q.name || q.id}`);
+    for (const q of arr(level.quests, [])) { if (!q) continue; cond(q.start, `Quest ${q.name || q.id}`); for (const s of arr(q.steps, [])) if (s) cond(s.done, `Quest ${q.name || q.id}, step "${s.text || ''}"`); }
+    return out;
+  }
+  // reach(level, f): who and what can't be walked to from the start: the area as a grid of half units, walled by buildings, water and whatever stops you (a kind that is solid, but
+  // not a medieval gate, which has a way through), filled from the start. A person, an event, a way to another area or the step out of a door with no free ground near it is said.
+  function reach(level, f) {
+    const g = .5, W = Math.max(1, Math.ceil(level.wide / g)), D = Math.max(1, Math.ceil(level.deep / g)), shut = new Uint8Array(W * D), got = new Uint8Array(W * D), pad = .35, out = [];
+    const block = b => { for (let i = Math.max(0, Math.floor((b.x0 - pad) / g)); i < Math.min(W, Math.ceil((b.x1 + pad) / g)); i++) for (let j = Math.max(0, Math.floor((b.z0 - pad) / g)); j < Math.min(D, Math.ceil((b.z1 + pad) / g)); j++) shut[j * W + i] = 1; };
+    for (const b of f.buildings) block(b.box);
+    for (const t of f.things) { const s = t.set, K = PE.Kinds[s.kind]; if (water(s) || K.solid === true && !(s.kind === 'medtown' && s.look !== 'wall')) block(t.box); }
+    const i0 = Math.min(W - 1, Math.floor(level.start.x / g)), j0 = Math.min(D - 1, Math.floor(level.start.z / g)); if (shut[j0 * W + i0]) return out;
+    const q = [j0 * W + i0]; got[q[0]] = 1; while (q.length) { const c = q.pop(), i = c % W, j = (c - i) / W; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= W || y >= D) continue; const n = y * W + x; if (!got[n] && !shut[n]) { got[n] = 1; q.push(n); } } }
+    const near = (x, z, r) => { for (let i = Math.max(0, Math.floor((x - r) / g)); i <= Math.min(W - 1, Math.floor((x + r) / g)); i++) for (let j = Math.max(0, Math.floor((z - r) / g)); j <= Math.min(D - 1, Math.floor((z + r) / g)); j++) if (got[j * W + i] && Math.hypot((i + .5) * g - x, (j + .5) * g - z) <= r) return true; return false; };
+    for (const b of f.buildings) if (b.goes && !near(b.out.x, b.out.z, 1)) out.push({x: b.out.x, z: b.out.z, says: `The door of ${b.name || 'a building'} can't be reached from the start: something walls it off`});
+    for (const t of f.things) { const s = t.set; if (!/^(person|fighter|event|way)$/.test(s.kind)) continue; if (!near(s.x, s.z, s.kind === 'way' ? 2 : 2.2)) out.push({x: s.x, z: s.z, says: `${t.name} can't be reached from the start: something walls it off`}); }
     return out;
   }
   // describe(level, host): the area in words, a line each: for whoever can't see the map.
@@ -87,7 +190,7 @@ PE.Plan = (() => {
     const l = [`Area ${level.wide} east by ${level.deep} north (units of two feet). Start ${level.start ? level.start.x + ',' + level.start.z : 'not set'}.`];
     for (const b of f.buildings) { l.push(`${b.name || 'A building'} (${b.look || b.kind}): ${span(b.box)}. ${b.goes ? `Door faces ${b.faces} at ${b.door.x},${b.door.z}; step out at ${b.out.x},${b.out.z}. Room inside ${span(b.room)}.` : 'Nobody goes in.'}`); for (const q of b.inside) l.push(`  in it: ${q.name} at ${at(q.box)}`); }
     for (const t of f.things) l.push(`${t.name}: ${span(t.box)}`);
-    const c = check(level, host); l.push(c.length ? `Clashes (${c.length}):` : 'No clashes.'); for (const q of c) l.push(`  at ${q.x},${q.z}: ${q.says}`);
+    const c = check(level, host); l.push(c.length ? `Clashes (${c.length}):` : 'No clashes.'); for (const q of c) l.push(q.x == null ? `  ${q.says}` : `  at ${q.x},${q.z}: ${q.says}`);
     return l.join('\n');
   }
 
@@ -116,7 +219,7 @@ PE.Plan = (() => {
       else { rect(t.box, s.kind === 'event' ? '#e6ab02' : s.colour || '#bdb7a6', '#232034', .8); if (s.kind === 'event' || s.kind === 'way') text(s.x, s.z, s.label || (s.kind === 'way' ? 'Exit' : t.name), 9, '#232034', 'middle', ' dy="-5"'); }
     }
     if (level.start) { const s = level.start; o.push(`<text x="${X(s.x)}" y="${Z(s.z)}" font-size="16" fill="#46327e" text-anchor="middle" dy="5">&#9733;</text>`); }
-    c.forEach((q, i) => { o.push(`<circle cx="${X(q.x)}" cy="${Z(q.z)}" r="9" fill="none" stroke="#e0201b" stroke-width="2.5"/>`); text(q.x, q.z, String(i + 1), 10, '#e0201b', 'middle', ' dy="-12" font-weight="bold"'); o.push(`<text x="${m}" y="${H + 20 + i * 18}" font-size="12" fill="#e0201b" font-family="sans-serif">${i + 1}. At ${q.x},${q.z}: ${esc(q.says)}</text>`); });
+    c.forEach((q, i) => { if (q.x == null) { o.push(`<text x="${m}" y="${H + 20 + i * 18}" font-size="12" fill="#e0201b" font-family="sans-serif">${i + 1}. ${esc(q.says)}</text>`); return; } o.push(`<circle cx="${X(q.x)}" cy="${Z(q.z)}" r="9" fill="none" stroke="#e0201b" stroke-width="2.5"/>`); text(q.x, q.z, String(i + 1), 10, '#e0201b', 'middle', ' dy="-12" font-weight="bold"'); o.push(`<text x="${m}" y="${H + 20 + i * 18}" font-size="12" fill="#e0201b" font-family="sans-serif">${i + 1}. At ${q.x},${q.z}: ${esc(q.says)}</text>`); });
     o.push(`<text x="${W - m}" y="16" font-size="12" text-anchor="end" font-family="sans-serif" fill="#232034">N &#8593;  ${c.length ? c.length + ' clashes' : 'no clashes'}</text></svg>`);
     return o.join('');
   }
@@ -134,5 +237,5 @@ PE.Plan = (() => {
     {kind: 'tree', at: [40, 40]}, {kind: 'tree', at: [60, 42], look: 'pine'}, {kind: 'patch', look: 'water', at: [80, 10], size: [16, 8]},
     {kind: 'event', look: 'sign', name: 'Crossroads', at: [56, 20], says: 'North to the inn, west to the smithy.'},
     {kind: 'person', name: 'Pell', at: [46, 22], says: 'Nice day for it.', roam: 'near'}];
-  return {make, facts, check, describe, map, box, EXAMPLE};
+  return {make, facts, check, describe, map, box, animals, EXAMPLE};
 })();
