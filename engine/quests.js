@@ -48,10 +48,10 @@ PE.QuestEdit = ({list, story, items, storyEdit, itemEdit, done}) => {
   const pick = (l, v, f, label) => { const i = el('select'); i.setAttribute('aria-label', label); l.forEach(([k, w]) => { const o = el('option', '', w); o.value = k; o.selected = k === v; i.append(o); }); i.onchange = () => f(i.value); return i; };
   // check(c, words for always, label): a check's pick and which; again() draws the sheet anew when the kind changes.
   function check(c, always, label) {
-    const w = el('div', 'two'), kindOf = d => /^(on|off)$/.test(d) ? St().switches : /^(atleast|below)$/.test(d) ? St().numbers : /^(has|hasnt)$/.test(d) ? It() : null;
+    const w = el('div', 'two'), kindOf = d => ({s: St().switches, n: St().numbers, i: It()})[PE.Events.keyOf(d)] || null;
     w.append(pick(PE.Events.IF.map(([k, t]) => [k, k === 'always' ? always : t.replace('Only if ', 'When ')]), c.is, v => { c.is = v; const l = kindOf(v); c.key = l ? (l.some(q => q.id === c.key) ? c.key : l[0]?.id || '') : ''; draw(); }, label));
     const l = kindOf(c.is); if (l) w.append(pick(l.length ? l.map(q => [q.id, q.name]) : [['', 'None yet']], c.key, v => { c.key = v; }, label + ': which'));
-    if (/atleast|below/.test(c.is)) { const n = el('input'); n.type = 'number'; n.step = 1; n.value = c.n; n.setAttribute('aria-label', label + ': how much'); n.onchange = () => { c.n = Number.isFinite(+n.value) ? PE.Story.clampN(+n.value) : 0; }; w.append(n); }
+    if (PE.Events.counts(c.is)) { const n = el('input'); n.type = 'number'; n.step = 1; n.value = c.n; n.setAttribute('aria-label', label + ': how much'); n.onchange = () => { c.n = Number.isFinite(+n.value) ? PE.Story.clampN(+n.value) : 0; }; w.append(n); }
     return w;
   }
   function draw() {

@@ -66,4 +66,13 @@ const B = (name, x, z, w, d, more = {}) => ({kind: 'building', look: 'house', na
 // Keep: where the browser keeps nothing, what is set is kept in memory while the page is open (money, items).
 { const was = global.localStorage; global.localStorage = {getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); }, removeItem() {}};
   const K = PE.Keep('zz-'); K.set('cash', 12); ok(K.get('cash', 0) === 12 && !K.works(), 'money set where nothing can be stored is still there while the game is open'); K.clear(); ok(K.get('cash', 0) === 0, 'and Reset clears it'); global.localStorage = was; }
+// A module's own building with a door on any side (faces and face): the plan puts its door where it says, checks it, and says where an Area Door leads and what an animal is.
+{ PE.Kinds.test_cabin = {name: 'Cabin', turns: 4, solid: true, fresh: () => ({name: '', wide: 8, deep: 6}), options: () => [{k: 'name', t: 'Name', type: 'text', plain: ''}, {k: 'wide', t: 'W', type: 'size', min: 2, max: 40, plain: 8}, {k: 'deep', t: 'D', type: 'size', min: 2, max: 40, plain: 6}],
+    size: s => [s.wide, s.deep], faces: s => ['south', 'east', 'north', 'west'][s.turn], face: w => ['south', 'east', 'north', 'west'].indexOf(w), make: () => ({})};
+  const m = build([{kind: 'area', size: [60, 30]}, {kind: 'test_cabin', name: 'Cabin', at: [20, 15], size: [8, 6], door: 'east'}, {kind: 'tree', at: [25.5, 15]}, {kind: 'way', to: 'yard', at: [59.4, 15], size: 8, runs: 'north'}]);
+  const b = P.facts(m.level, host).buildings.find(q => q.name === 'Cabin');
+  ok(!m.errors.length && b && b.faces === 'east' && b.door.x === 23 && b.door.z === 15 && b.out.x === 25, 'a module\'s building takes a door facing east, on its east wall (turned, so 6 wide and 8 deep), the step out two units east ' + JSON.stringify(b && [b.faces, b.door, b.out]));
+  ok(says(m.level, 'Tree blocks the door of Cabin'), 'and something in front of that door is said');
+  ok(build([{kind: 'test_cabin', name: 'C', at: [20, 15], door: 'up'}]).errors.some(e => /can't face up/.test(e.says)), 'a way it can\'t face is a mistake');
+  ok(P.describe(m.level, host).includes('Area Door to yard'), 'the listing says where an Area Door leads'); delete PE.Kinds.test_cabin; }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

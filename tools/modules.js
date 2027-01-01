@@ -3,7 +3,7 @@
 //   --check   writes nothing; fails if modules/index.js is out of date or any module breaks a rule (the test suites run this)
 //   --list    writes nothing; prints the list as JSON (tools/bundle.py reads it)
 // What it checks without running a module: its module.json (the same rules the engine checks, PE.Modules.check), that its folder is called by its id, that every file is there and says what it needs
-// (`// PART needs: ...`) naming only parts that exist, that the names its code hangs on the engine (PE.Kinds.x =, PE.SYS.x =, PE.Events.STEPS.x =, PE.x =) and the keys it keeps (keep.get/set('x'),
+// (`// PART needs: ...`) naming only parts that exist, that the names its code hangs on the engine (PE.Kinds.x =, PE.SYS.x =, PE.Events.STEPS.x =, PE.JOBS.x =, PE.JobCode('x', PE.Events.CHECKS.x =, PE.Backs.x =, PE.Backdrop.SKIES.x =, PE.x =) and the keys it keeps (keep.get/set('x'),
 // localStorage) start with its author's name and are in its module.json, that no two modules add the same name, and that the modules it needs are here. The engine checks again as each file runs.
 const fs = require('fs'), path = require('path'), vm = require('vm'), root = path.resolve(__dirname, '..'), args = process.argv.slice(2);
 global.window = global; global.localStorage = {getItem: () => null, setItem() {}, removeItem() {}};
@@ -23,6 +23,7 @@ function find() {
       const t = fs.readFileSync(p, 'utf8'), need = t.match(/^\/\/ PART needs: ([\w -]+?)(?:; css: (\w+))?(?:; is: (.+))?$/m); if (!need) why.push(`${f} has no line "// PART needs: ..." saying what it needs`); else m.needsOf = {...m.needsOf, [part]: need[1] === 'nothing' ? [] : need[1].split(' ').filter(Boolean)};
       const name = (re, k) => { for (const x of t.matchAll(re)) if (!x[1].startsWith(pre)) why.push(`${f} adds ${x[0].replace(/\s*=$/, '')}, which doesn't start with ${pre}`); else if (!(a[k] || []).includes(x[1])) why.push(`${f} adds ${x[1]}, and module.json doesn't name it in adds.${k}`); };
       name(/PE\.Kinds\.(\w+)\s*=(?!=)/g, 'kinds'); name(/PE\.SYS\.(\w+)\s*=(?!=)/g, 'systems'); name(/PE\.Events\.STEPS\.(\w+)\s*=(?!=)/g, 'steps'); name(/^PE\.(\w+)\s*=(?!=)/gm, 'names');
+      name(/PE\.JOBS\.(\w+)\s*=(?!=)/g, 'jobs'); name(/PE\.JobCode\(\s*['"`](\w+)['"`]/g, 'jobs'); name(/PE\.Events\.CHECKS\.(\w+)\s*=(?!=)/g, 'checks'); name(/PE\.Backs\.(\w+)\s*=(?!=)/g, 'backdrops'); name(/PE\.Backdrop\.SKIES\.(\w+)\s*=(?!=)/g, 'skies');
       for (const x of t.matchAll(/\b[kK]eep\.(?:get|set)\(\s*['"`]([^'"`]+)['"`]/g)) if (!x[1].startsWith(pre)) why.push(`${f} keeps ${x[1]}, which doesn't start with ${pre}`); else if (!(a.keys || []).includes(x[1])) why.push(`${f} keeps ${x[1]}, and module.json doesn't name it in adds.keys`);
       for (const x of t.matchAll(/localStorage\.(?:get|set|remove)Item\(\s*['"`]([^'"`]+)['"`]/g)) if (!x[1].startsWith(pre) && !x[1].startsWith('pe-library-' + pre)) why.push(`${f} keeps ${x[1]} in the browser, which doesn't start with ${pre}`);
       for (const x of t.matchAll(/PE\.(Kinds|SYS|Events|SYS_SECTIONS|Modules)\s*=(?!=)/g)) why.push(`${f} replaces PE.${x[1]}, which belongs to the engine`); }

@@ -6,7 +6,9 @@
 //   the clashes in red; EXAMPLE: a small area to build from.
 // PART needs: base insides
 PE.Plan = (() => {
-  const HOUSES = ['building', 'medhouse'], T = .25;
+  // A house: the engine's buildings, and any kind a module adds with a door of its own: faces(s) says which way its door faces ('south', 'north', 'east' or 'west'), and face(way)
+  // the turn that faces it that way (null if it can't). Such a kind draws itself and keeps its own inside; the plan checks its door like any other.
+  const HOUSES = ['building', 'medhouse'], T = .25, isHouse = k => HOUSES.includes(k) || !!(PE.Kinds[k] && PE.Kinds[k].faces && PE.Kinds[k].face);
   const FACES = {door: 0, south: 0, front: 0, east: 1, back: 2, north: 2, west: 3};
   const r2 = n => Math.round(n * 100) / 100, low = s => String(s || '').trim().toLowerCase();
 
@@ -56,19 +58,20 @@ PE.Plan = (() => {
       const {kind, name, at, size, door, runs, faces, ready, says, in: within, animal, figure, old, ...rest} = e, s = {...K.fresh(host), ...(ready ? PE.Kinds.event.READY[ready][1] : {}), ...rest, kind, x: r2(at[0]), z: r2(at[1])};
       if (name != null) { if (kind === 'event') s.label = String(name); else s.name = String(name); }
       if (size != null) { const [w, d] = Array.isArray(size) ? size : [size, size]; if ('wide' in s && 'deep' in s && kind !== 'furniture') { s.wide = w; s.deep = d; } else if ('long' in s) { s.long = w; if (Array.isArray(size) && 'deep' in s) s.deep = d; } else if ('tall' in s) s.tall = w; }
-      if (door != null) { const d = low(door); if (!HOUSES.includes(kind)) bad(e, `Only a building has a door; turn ${kind} with runs or faces`); else if (d === 'south' || d === 'north') s.turn = d === 'north' ? 1 : 0; else bad(e, `${name || 'A building'}: doors can face only north or south for now`); }
-      if (runs != null) { const d = low(runs); if (K.turns !== 2 || HOUSES.includes(kind)) bad(e, `${kind} doesn't run any way: it has ${HOUSES.includes(kind) ? 'a door' : 'no length'}`); else if (d === 'east' || d === 'west' || d === 'north' || d === 'south') s.turn = /north|south/.test(d) ? 1 : 0; else bad(e, 'runs takes east or north'); }
-      if (faces != null) { const d = low(faces); if (!(d in FACES)) bad(e, 'faces takes door, back, east or west (or north and south)'); else if (K.turns === 4) s.turn = FACES[d]; else if (K.turns === 2 && !HOUSES.includes(kind)) s.turn = FACES[d] % 2; }
+      if (door != null) { const d = low(door); if (!isHouse(kind)) bad(e, `Only a building has a door; turn ${kind} with runs or faces`); else if (K.face) { const q = /^(south|north|east|west)$/.test(d) ? K.face(d) : null; if (q == null) bad(e, `${name || K.name}: its door can't face ${d}`); else s.turn = q; } else if (d === 'south' || d === 'north') s.turn = d === 'north' ? 1 : 0; else bad(e, `${name || 'A building'}: doors can face only north or south for now`); }
+      if (runs != null) { const d = low(runs); if (K.turns !== 2 || isHouse(kind)) bad(e, `${kind} doesn't run any way: it has ${isHouse(kind) ? 'a door' : 'no length'}`); else if (d === 'east' || d === 'west' || d === 'north' || d === 'south') s.turn = /north|south/.test(d) ? 1 : 0; else bad(e, 'runs takes east or north'); }
+      if (faces != null) { const d = low(faces); if (!(d in FACES)) bad(e, 'faces takes door, back, east or west (or north and south)'); else if (K.turns === 4) s.turn = FACES[d]; else if (K.turns === 2 && !isHouse(kind)) s.turn = FACES[d] % 2; }
       if (says != null) { if (kind === 'person') { s.talk = 'line'; s.says = String(says); } else if (kind === 'event') { s.ev = {then: [{do: 'say', text: String(says)}]}; if (!s.label) s.label = s.look === 'sign' ? 'Read the sign' : 'Look'; } else s.says = String(says); }
       if (animal != null) { if (kind !== 'animal') bad(e, `animal says what an animal is; ${kind} isn't one`); else { const b = beastOf(animal, host); if (b.error) bad(e, b.error); else s.beast = b.beast; } }
       if (figure != null || old != null) { if (!K.dressed) bad(e, `figure and old are for a person or a fighter, not ${kind}`); else { const r = figureOf(figure || {}, old, host); if (r.error) bad(e, `${name || kind}: ${r.error}`); else s.look = r.look; } }
       if (s.turn == null) s.turn = 0;
       if (within != null) { if (!K.indoors) bad(e, `A ${K.name.toLowerCase()} can't stand inside a building`); else inside.push([e, s, String(within)]); continue; }
-      things.push(s); if (HOUSES.includes(kind) && s.name) { const k = low(s.name); if (by[k]) bad(e, `Two buildings are called ${s.name}: "in" goes to the first`); else by[k] = s; }
+      things.push(s); if (isHouse(kind) && s.name) { const k = low(s.name); if (by[k]) bad(e, `Two buildings are called ${s.name}: "in" goes to the first`); else by[k] = s; }
     }
     for (const [e, s, w] of inside) {
       const b = by[low(w)]; if (!b) { bad(e, `No building is called ${w}`); continue; }
-      const K = PE.Kinds[b.kind]; if (K.enters && !K.enters(b)) { bad(e, `Nobody can go into ${b.name}: it is shut, or a kind nobody goes in`); continue; }
+      const K = PE.Kinds[b.kind]; if (K.faces) { bad(e, `${b.name} keeps its own inside (its module says how): it takes nothing with in`); continue; }
+      if (K.enters && !K.enters(b)) { bad(e, `Nobody can go into ${b.name}: it is shut, or a kind nobody goes in`); continue; }
       if (b.inside !== 'own') { b.within = PE.Insides.rel(b).map(q => ({...q})); b.inside = 'own'; }
       b.within.push(s);
     }
@@ -81,20 +84,24 @@ PE.Plan = (() => {
   // box(s, h): the ground it takes, as the engine works it out (engine/placed.js, room).
   const box = (s, h) => { const K = PE.Kinds[s.kind]; let [w, d] = K.size(s, h); if (K.turns === 4 && s.turn % 2) [w, d] = [d, w]; return {x0: r2(s.x - w / 2), x1: r2(s.x + w / 2), z0: r2(s.z - d / 2), z1: r2(s.z + d / 2)}; };
   const meets = (a, b, e = .02) => a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e, holds = (a, b, e = .02) => b.x0 >= a.x0 - e && b.x1 <= a.x1 + e && b.z0 >= a.z0 - e && b.z1 <= a.z1 + e;
-  const water = s => s.kind === 'patch' && s.look === 'water', flat = s => !!PE.Kinds[s.kind].ground, call = s => s.name || s.label || (s.kind === 'furniture' && PE.Furniture[s.what] ? PE.Furniture[s.what].name : PE.Kinds[s.kind].name);
+  const water = s => s.kind === 'patch' && s.look === 'water', flat = s => !!PE.Kinds[s.kind].ground, call = s => s.name || s.label || (s.kind === 'furniture' && PE.Furniture[s.what] ? PE.Furniture[s.what].name : s.kind === 'way' ? (s.to ? `Area Door to ${s.to}` : 'Area Door to nowhere') : s.kind === 'animal' && s.beast && typeof s.beast === 'object' ? `Animal (${s.beast.name || s.beast.breed || s.beast.kind || 'any'})` : PE.Kinds[s.kind].name);   // a door says where it leads, an animal what it is
   // A building: its door in the middle of its front (engine/building.js), the front south unless it is turned; out: two steps from the door, where you stand when you come out.
   function house(s, h) {
-    const K = PE.Kinds[s.kind], b = box(s, h), north = s.turn === 1, front = north ? b.z1 : b.z0, way = north ? 1 : -1, goes = !K.enters || K.enters(s);
-    const room = {x0: r2(b.x0 + T), x1: r2(b.x1 - T), z0: r2(b.z0 + T), z1: r2(b.z1 - T)}, inner = goes ? PE.Insides.things(h, s) : [];
-    return {set: s, name: s.name || '', kind: s.kind, look: s.look, box: b, faces: north ? 'north' : 'south', door: {x: s.x, z: front}, out: {x: s.x, z: r2(front + way * 2)}, goes, room: goes ? room : null,
+    const K = PE.Kinds[s.kind], b = box(s, h), side = K.faces ? K.faces(s) : s.turn === 1 ? 'north' : 'south', up = side === 'north' || side === 'south', north = side === 'north';
+    const way = side === 'north' || side === 'east' ? 1 : -1, front = up ? (way > 0 ? b.z1 : b.z0) : (way > 0 ? b.x1 : b.x0), goes = K.faces ? !K.enters || K.enters(s) : !K.enters || K.enters(s);
+    const span = (a, e) => [r2(Math.min(a, e)), r2(Math.max(a, e))], across = (m, w) => [r2(m - w), r2(m + w)];
+    // along(a, e, w): the ground from a to e out of (or into) the door, w each side of it, for whichever way the door faces.
+    const along = (a, e, w) => { const [p, q] = span(a, e), [c, d] = across(up ? s.x : s.z, w); return up ? {x0: c, x1: d, z0: p, z1: q} : {x0: p, x1: q, z0: c, z1: d}; };
+    const room = {x0: r2(b.x0 + T), x1: r2(b.x1 - T), z0: r2(b.z0 + T), z1: r2(b.z1 - T)}, inner = goes && !K.faces ? PE.Insides.things(h, s) : [];
+    return {set: s, name: s.name || '', kind: s.kind, look: s.look, box: b, faces: side, door: up ? {x: s.x, z: front} : {x: front, z: s.z}, out: up ? {x: s.x, z: r2(front + way * 2)} : {x: r2(front + way * 2), z: s.z}, goes, room: goes ? room : null,
       // doorway: the ground just in front of the door, outside, and just behind it, inside: both kept clear.
-      porch: {x0: r2(s.x - 1.3), x1: r2(s.x + 1.3), ...(north ? {z0: front, z1: r2(front + 2.5)} : {z0: r2(front - 2.5), z1: front})}, hall: {x0: r2(s.x - 1.15), x1: r2(s.x + 1.15), ...(north ? {z0: r2(front - 1.5), z1: front} : {z0: front, z1: r2(front + 1.5)})},
+      porch: along(front, front + way * 2.5, 1.3), hall: along(front - way * 1.5, front, 1.15),
       inside: inner.map((q, i) => { const w = PE.Insides.rel(s)[i] || q, asked = {x: r2(s.x + w.x), z: r2(s.z + (north ? 1 : -1) * (s.deep / 2 - w.z))}; return {set: q, name: call(q), box: box(q, h), asked, moved: Math.abs(asked.x - q.x) > .05 || Math.abs(asked.z - q.z) > .05}; })};
   }
   // facts(level, host): {buildings: [house], things: [{set, name, box}]} for the things that aren't buildings.
   function facts(level, host) {
     const h = hostFor(level, host), l = level.things || [];
-    return {wide: level.wide, deep: level.deep, start: level.start, buildings: l.filter(s => HOUSES.includes(s.kind)).map(s => house(s, h)), things: l.filter(s => !HOUSES.includes(s.kind) && PE.Kinds[s.kind]).map(s => ({set: s, name: call(s), box: box(s, h)}))};
+    return {wide: level.wide, deep: level.deep, start: level.start, buildings: l.filter(s => isHouse(s.kind)).map(s => house(s, h)), things: l.filter(s => !isHouse(s.kind) && PE.Kinds[s.kind]).map(s => ({set: s, name: call(s), box: box(s, h)}))};
   }
   // check(level, host): what clashes, each {x, z: where, says: in words}. Off the edge, in water (unless its kind is wet: a jetty), overlapping, a door blocked, or inside: through a wall
   // or in the doorway; then a setting a kind doesn't have or a value it doesn't take (settings), what the lists and events point at that isn't there (refs; these may have no x and z),
@@ -148,7 +155,7 @@ PE.Plan = (() => {
     const all = [...(level.things || []), ...(level.things || []).flatMap(s => Array.isArray(s.within) ? s.within : [])], who = new Set(all.filter(s => s.name).map(s => low(s.name))), foes = new Set(all.filter(s => s.kind === 'fighter' && s.name).map(s => low(s.name)));
     const DO = new Set(PE.Events.all().map(d => d[0])), IF = new Set(PE.Events.IF.map(d => d[0]));
     const kinds = {on: [SW, 'switch'], off: [SW, 'switch'], atleast: [NU, 'number'], below: [NU, 'number'], has: [IT, 'item'], hasnt: [IT, 'item'], add: [NU, 'number'], put: [NU, 'number'], gain: [IT, 'item'], lose: [IT, 'item']};
-    const cond = (c, where, at) => { if (!c) return; if (typeof c !== 'object') return put(`${where}: a check is a list like {is: 'on', key: 's1'}`, at); const is = c.is || 'always'; if (!IF.has(is)) return put(`${where}: no check is called "${is}" (checks: ${[...IF].join(', ')})`, at); const q = kinds[is]; if (q && !has(q[0], String(c.key || ''))) put(`${where}: no ${q[1]} "${c.key || ''}" in the world's list`, at); };
+    const cond = (c, where, at) => { if (!c) return; if (typeof c !== 'object') return put(`${where}: a check is a list like {is: 'on', key: 's1'}`, at); const is = c.is || 'always'; if (!IF.has(is)) return put(`${where}: no check is called "${is}" (checks: ${[...IF].join(', ')})`, at); const q = kinds[is] || ({s: [SW, 'switch'], n: [NU, 'number'], i: [IT, 'item']})[PE.Events.keyOf(is)]; if (q && !has(q[0], String(c.key || ''))) put(`${where}: no ${q[1]} "${c.key || ''}" in the world's list`, at); };
     const steps = (l, where, at) => { for (const s of arr(l, [])) {
       if (!s || typeof s !== 'object' || !s.do) { put(`${where}: a step has no do`, at); continue; }
       if (!DO.has(s.do)) { put(`${where}: no step is called "${s.do}" (steps: ${[...DO].join(', ')})`, at); continue; }

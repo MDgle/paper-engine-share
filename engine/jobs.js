@@ -5,6 +5,8 @@
 // PE.Jobs(host) gives the game's one job system: {open(job, at): asks to work it, the bubble over at, run(job, n), levels(job), J: the shift, end(), leave(), code(name)}.
 // PART needs: base purse cut-jobs; is: The job system
 PE.JOBS = {}; PE.JobCodes = {}; PE.JobCode = (name, make, css = '', html = [], ticks = false) => { PE.JobCodes[name] = {make, css, html, ticks}; };
+// PE.JobsShifts(host): how many shifts you have worked, at every job; read from what the game keeps, so no job needs to have been opened. For a check a module adds (engine/events.js).
+PE.JobsShifts = host => { const k = host.keep && host.keep.get('jobs', null), s = k && k.shifts && typeof k.shifts === 'object' ? k.shifts : {}; return Object.values(s).reduce((a, n) => a + (+n || 0), 0); };
 PE.Jobs = host => host.jobs || (host.jobs = (() => {
   const DAY = 720, NONE = () => {}, made = {}, body = document.body, put = (html, to) => to.insertAdjacentHTML('beforeend', html); put(PE.JobHTML, body);
   const {people, talk} = host, $ = id => document.getElementById(id); let menu = null, at = null, Jobs = null;

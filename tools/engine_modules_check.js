@@ -50,6 +50,21 @@ const load = l => { window.PE_MODULES = {ok: l, refused: []}; M.write('../module
   ok(PE.Kinds.good_one && M.list.some(m => m.id === 'good_one') && Object.keys(PE.Kinds).length === before + 1, 'a module that keeps the rules loads beside the others, and nothing refused is left behind');
   delete PE.Kinds.good_one;
 }
+// ----- Jobs, checks, backdrops and skies from a module: each counted, and taken out again if the module is refused.
+{ const files = {'a.js': `PE.Kinds.more_post = ${thing('Post')}; PE.JobCode('more_Work', () => ({one: {}})); PE.JOBS.more_job = {name: 'A job', from: [['more_Work', 'one', 1]]};
+    PE.Events.CHECKS.more_rich = {words: 'Only if rich', n: true, test: (host, c) => c.n < 5}; PE.Backs.more_space = {name: 'Space', whole: true, draw() {}}; PE.Backdrop.SKIES.more_night = {name: 'Night', fade: ['#000000', '#111111']};`};
+  load([mod('more_post', files, {adds: {kinds: ['more_post'], jobs: ['more_Work', 'more_job'], checks: ['more_rich'], backdrops: ['more_space'], skies: ['more_night']}})]);
+  const m = M.list.find(q => q.id === 'more_post');
+  ok(m && PE.JOBS.more_job && PE.JobCodes.more_Work && PE.JOBS.more_job.part === 'more_post-a', 'a module adds a job and the code that plays it, and the job knows its file');
+  ok(PE.Events.IF.some(d => d[0] === 'more_rich') && PE.Events.counts('more_rich') && PE.Events.read({if: {is: 'more_rich', n: 3}}).if.is === 'more_rich', 'a module\'s check is one of the checks, asks how much, and is read');
+  ok(PE.Backdrop.LOOKS.more_space === 'Space' && PE.Backdrop.read({look: 'more_space', sky: 'more_night'}).look === 'more_space' && PE.Backdrop.read({sky: 'more_night'}).sky === 'more_night', 'a module\'s backdrop and sky can be picked and are read');
+  load([mod('oops_one', {'a.js': `PE.Kinds.oops_one = ${thing('Oops')}; PE.JOBS.oops_job = {name: 'x', from: []}; PE.Events.CHECKS.oops_c = {words: 'x', test: () => true};`}, {adds: {kinds: ['oops_one'], jobs: ['oops_job']}})]);
+  ok(M.refused.some(r => r.id === 'oops_one' && /check oops_c, and its module.json doesn't name it/.test(r.why)) && !PE.JOBS.oops_job && !PE.Events.CHECKS.oops_c, 'a check the manifest doesn\'t name refuses the module, and its job goes too');
+  const host = {keep: PE.Keep ? PE.Keep('t-') : null}; if (host.keep) host.keep.set('cash', 30);
+  ok(!host.keep || PE.Events(host).ok({if: {is: 'cash', n: 20}}) && !PE.Events(host).ok({if: {is: 'cashbelow', n: 20}}), 'the checks cash and cashbelow ask about the money you have');
+  ok(!host.keep || (host.keep.set('jobs', {shifts: {a1: 2, b2: 3}}), PE.JobsShifts(host) === 5), 'the shifts worked at every job can be read, for a check a module adds');
+  for (const k of ['more_post']) delete PE.Kinds[k]; delete PE.JOBS.more_job; delete PE.JobCodes.more_Work; delete PE.Events.CHECKS.more_rich; delete PE.Backs.more_space; delete PE.Backdrop.SKIES.more_night;
+}
 { const c = m => M.check({id: 'a_b', name: 'B', author: 'a', version: '1.0.0', engine: '0.1', says: 'x', example: 'x', files: ['b.js'], adds: {kinds: ['a_b']}, ...m});
   ok(!c({}).length, 'a whole manifest has nothing wrong');
   ok(/must start with its author/.test(c({id: 'z_b'})) && /author must be/.test(c({author: 'A B'})) && /example must tell/.test(c({example: ''})) && /adds names nothing/.test(c({adds: {}})) && /must start with a_/.test(c({adds: {kinds: ['b_c']}})), 'check says what is wrong with a manifest, in words');

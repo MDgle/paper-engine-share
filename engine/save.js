@@ -1,6 +1,7 @@
 // PAPER ENGINE, save: makes one HTML file out of a level, with only the parts the level uses. Every script and style of the engine in the page has data-part (its name). What a part needs is said in its own
 // file, in the line that begins PART; a one-file build carries the same words in data-needs, data-css and data-is, since it is made without notes.
 // PE.Save: parts() reads them all; uses(level, parts) says which go in; make(level, all, every) gives {html, name, inside, outside, size}; read(text) gets the level back out of a saved game.
+// A backdrop a module adds (engine/backdrop.js) is taken from the module's file, its part.
 // all: {id: level}, the other areas there are: those that doors lead to go along as the game's places, or every one of them (every: a world, whole).
 // PART needs: base placed game
 PE.Save = (() => {
@@ -18,7 +19,8 @@ PE.Save = (() => {
     const out = [], on = new Set(), take = n => { if (out.includes(n) || on.has(n)) return; const p = got[n]; if (!p) throw new Error(`There is no part called ${n}`); on.add(n); p.needs.forEach(take); out.push(n); };
     take('game'); if (level.anims) take('anims'); if ([level, ...Object.values(level.places || {})].some(l => l.eyes)) take('eyes'); for (const k in level.systems) if (Object.hasOwn(PE.SYS, k)) take(PE.SYS[k].part || 'sys-' + k); const said = JSON.stringify(level); if (said.includes('"do":"end"')) take('title'); if (said.includes('"do":"sound"')) take('sound');   // an End the game step needs the ending screen, a Play a sound step the synthesizer
     if (PE.Events && PE.Events.STEPS) for (const k in PE.Events.STEPS) if (PE.Events.STEPS[k].part && said.includes(`"do":${JSON.stringify(k)}`)) take(PE.Events.STEPS[k].part);   // a module's event step takes its module's file (engine/modules.js)
-    for (const l of [level, ...Object.values(level.places || {})]) { if (l.backdrop.look !== 'none') take('back-' + l.backdrop.look); for (const s of l.things) { const K = PE.Kinds[s.kind]; take(K.part || 'kind-' + s.kind); if (K.uses) K.uses(s).forEach(take); } } return out;
+    if (PE.Events && PE.Events.CHECKS) for (const k in PE.Events.CHECKS) if (PE.Events.CHECKS[k].part && said.includes(`"is":${JSON.stringify(k)}`)) take(PE.Events.CHECKS[k].part);   // and so does a module's check
+    for (const l of [level, ...Object.values(level.places || {})]) { if (l.backdrop.look !== 'none') take(PE.Backs[l.backdrop.look] && PE.Backs[l.backdrop.look].part || 'back-' + l.backdrop.look); for (const s of l.things) { const K = PE.Kinds[s.kind]; take(K.part || 'kind-' + s.kind); if (K.uses) K.uses(s).forEach(take); } } return out;
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]), kb = s => Math.round(new Blob([s]).size / 1024), shut = s => s.replace(/<\/script/gi, '<\\/script');
   // gather(l, all): level l with every place its ways lead to, and theirs.

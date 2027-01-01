@@ -14,7 +14,7 @@ This is the guide for an AI (or anyone) making a Paper Engine area without seein
 - x runs east, z runs north. One unit is two feet. 0,0 is the south-west corner of the area.
 - An entry's `at` is its middle.
 - Inside a building (`in: 'Inn'`), x is east of the building's middle and z is how far in from its door, whichever way the building faces. `{in: 'Inn', at: [0, 3]}` is always three units in from the door, in the middle.
-- A building's door is in the middle of its front wall. Doors face `north` or `south`; nothing yet faces east or west.
+- A building's door is in the middle of its front wall. The engine's buildings face `north` or `south`; a building a module adds may also face `east` or `west` (docs/MODULES.md).
 - The step out of a door is two units out from it. Keep it clear; the check says when something blocks it.
 
 ## An entry
@@ -54,7 +54,7 @@ module.exports = PE => [
 - street: look (street, country, cobble, path), long, a and b (pavement each side: 0, 1.5, 3)
 - tree: look (leafy, pine, bare), tall 3 to 12, colour
 - fence: look (rail, chain, hedge, wall, glass), long
-- medtown: look (wall, gate, well, stall, fire, barrels, sign, banner), long
+- medtown: look (wall, gate, well, stall, fire, barrels, sign, banner), long, goods (a stall's: mixed, fruit, cheese, bread, cloth, pots, fish, veg)
 - event: look (chest, sign, gate, item, none), when (a: press A; step: walk onto it), label, item. `ready: 'ending'` uses a ready-made one (chest, apple, door, gate, mat, cutscene, ending, tally).
 - way: a door to another area: to (the other area's id), long, by
 - bench, lamp, car, desk, dummy, rug: colour, and long where they have a length
@@ -66,6 +66,6 @@ module.exports = PE => [
 - `PE.Plan.map(level)`: the picture.
 
 ## What it doesn't do yet
-- Buildings face north or south only.
+- The engine's own buildings face north or south only; a module's may face any way.
 - No bridges, rocks or cliffs. A module's kind may be `wet` to stand in water.
 - Insides are not walked: the reach check stops at the step out of a door.

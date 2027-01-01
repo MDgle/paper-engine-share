@@ -23,7 +23,8 @@ PE.Events = host => {
   const done = () => { const d = !host.making && keep && keep.get('events', null); return d && typeof d === 'object' ? d : {}; };
   // fill(text): names in braces replaced by where they stand.
   const fill = t => String(t || '').replace(/\{([^{}]{1,30})\}/g, (m, k) => { const S = story(), l = S.list; if (l.switches.some(q => q.id === k || q.name.toLowerCase() === k.trim().toLowerCase())) return S.is(k) ? 'on' : 'off'; if (l.numbers.some(q => q.id === k || q.name.toLowerCase() === k.trim().toLowerCase())) return String(S.num(k)); const I = items(); if (I && I.find(k)) return String(I.count(k)); return m; });
-  const ok = e => { const c = e.if, S = story(); switch (c.is) { case 'on': return S.is(c.key); case 'off': return !S.is(c.key); case 'atleast': return S.num(c.key) >= c.n; case 'below': return S.num(c.key) < c.n; case 'has': return !!items() && items().has(c.key); case 'hasnt': return !items() || !items().has(c.key); default: return true; } };
+  const ok = e => { const c = e.if, S = story(); switch (c.is) { case 'on': return S.is(c.key); case 'off': return !S.is(c.key); case 'atleast': return S.num(c.key) >= c.n; case 'below': return S.num(c.key) < c.n; case 'has': return !!items() && items().has(c.key); case 'hasnt': return !items() || !items().has(c.key); case 'cash': return cash() >= c.n; case 'cashbelow': return cash() < c.n; default: { const X = Object.hasOwn(PE.Events.CHECKS, c.is) && PE.Events.CHECKS[c.is]; return X ? !!X.test(host, c) : true; } } };
+  const cash = () => PE.purse ? PE.purse(host).get() : keep ? +keep.get('cash', 0) || 0 : 0;   // the money you have (engine/purse.js), for the checks cash and cashbelow
   // go(steps, i, at, name): the steps from i on. A bubble waits for the player to read it (tick goes on); a question goes on only on yes.
   function go(l, i, at, name) {
     for (; i < l.length; i++) { const s = l[i];
@@ -95,7 +96,13 @@ PE.Events.clean = (M, s) => { const q = {do: s.do}; for (const f of M.fields || 
   else if (f.type === 'pick') { const l = f.list ? f.list() : []; q[f.k] = l.some(e => e[0] === v) ? v : l.some(e => e[0] === f.plain) ? f.plain : l[0] ? l[0][0] : ''; }
   else if (/^(switch|count|item)$/.test(f.type)) q[f.k] = typeof v === 'string' && /^\w{1,12}$/.test(v) ? v : '';
   else q[f.k] = String(typeof v === 'string' ? v : f.plain || '').slice(0, f.max || 60); } return q; };
-PE.Events.IF = [['always', 'Always'], ['on', 'Only if a switch is on'], ['off', 'Only if a switch is off'], ['atleast', 'Only if a number is at least'], ['below', 'Only if a number is below'], ['has', 'Only if the player has an item'], ['hasnt', 'Only if the player has no such item']];
+// The checks: the engine's own, and those modules add (PE.Events.CHECKS.<author>_<name> = {words: 'Only if ...', n: true if it asks how much, key: 'switch', 'count' or 'item' if it asks which,
+// test(host, check): true or false}; check is {is, key, n}). IF is all of them, as [id, words]; counts(is): does it ask how much; keyOf(is): 's', 'n', 'i' or '': what it asks which of.
+PE.Events.CHECKS = {};
+PE.Events.BASE_IF = [['always', 'Always'], ['on', 'Only if a switch is on'], ['off', 'Only if a switch is off'], ['atleast', 'Only if a number is at least'], ['below', 'Only if a number is below'], ['has', 'Only if the player has an item'], ['hasnt', 'Only if the player has no such item'], ['cash', 'Only if the player has at least this much money'], ['cashbelow', 'Only if the player has less than this much money']];
+Object.defineProperty(PE.Events, 'IF', {get: () => [...PE.Events.BASE_IF, ...Object.entries(PE.Events.CHECKS).map(([k, c]) => [k, String(c.words || k)])]});
+PE.Events.counts = is => /^(atleast|below|cash|cashbelow)$/.test(is) || !!(Object.hasOwn(PE.Events.CHECKS, is) && PE.Events.CHECKS[is].n);
+PE.Events.keyOf = is => /^(on|off)$/.test(is) ? 's' : /^(atleast|below)$/.test(is) ? 'n' : /^(has|hasnt)$/.test(is) ? 'i' : Object.hasOwn(PE.Events.CHECKS, is) ? ({switch: 's', count: 'n', item: 'i'})[PE.Events.CHECKS[is].key] || '' : '';
 PE.Events.read = o => {
   const e = o && typeof o === 'object' ? o : {}, c = e.if && typeof e.if === 'object' ? e.if : {}, key = v => typeof v === 'string' && /^\w{1,12}$/.test(v) ? v : '', n = v => Number.isFinite(+v) ? PE.Story.clampN(+v) : 0, text = v => String(typeof v === 'string' ? v : '').slice(0, 300);
   const step = s => { if (s && typeof s === 'object' && Object.hasOwn(PE.Events.STEPS, s.do)) return PE.Events.clean(PE.Events.STEPS[s.do], s); if (!s || typeof s !== 'object' || !PE.Events.DO.some(d => d[0] === s.do)) return null; const q = {do: s.do}; if (/^(say|ask|end)$/.test(s.do)) q.text = text(s.text); if (s.do === 'sound') q.key = key(s.key) || 'clang1'; if (/on|off|add|put|gain|lose/.test(s.do)) q.key = key(s.key); if (s.do === 'say' && typeof s.who === 'string' && s.who.trim()) q.who = s.who.replace(/\s+/g, ' ').trim().slice(0, 20); if (/^(wait|look|walk)$/.test(s.do)) { q.n = Math.max(1, Math.min(30, Math.round(+s.n) || 1)); q.who = String(typeof s.who === 'string' ? s.who : '').replace(/\s+/g, ' ').trim().slice(0, 20); } if (s.do === 'fight') q.who = String(typeof s.who === 'string' ? s.who : '').replace(/\s+/g, ' ').trim().slice(0, 20); if (s.do === 'walk') q.way = ['east', 'west', 'north', 'south'].includes(s.way) ? s.way : 'east';
@@ -106,7 +113,7 @@ PE.Events.read = o => {
 // says(e, list): the event in a line, as the maker's sheet shows it: "If Found the key is off: 2 steps, otherwise 1".
 PE.Events.says = (o, list, items) => {
   const e = PE.Events.read(o), l = list || {switches: [], numbers: []}, nm = k => ([...l.switches, ...l.numbers, ...(items || [])].find(q => q.id === k) || {name: 'a missing one'}).name, c = e.if, n = k => `${k} step${k === 1 ? '' : 's'}`;
-  const w = c.is === 'always' ? '' : c.is === 'has' || c.is === 'hasnt' ? `If you ${c.is === 'has' ? 'have' : "don't have"} ${nm(c.key)}: ` : c.is === 'on' || c.is === 'off' ? `If ${nm(c.key)} is ${c.is}: ` : `If ${nm(c.key)} is ${c.is === 'atleast' ? 'at least' : 'below'} ${c.n}: `;
+  const w = c.is === 'always' ? '' : c.is === 'cash' || c.is === 'cashbelow' ? `If you have ${c.is === 'cash' ? 'at least' : 'less than'} $${c.n}: ` : Object.hasOwn(PE.Events.CHECKS, c.is) ? `${String(PE.Events.CHECKS[c.is].words || c.is).replace('Only if', 'If')}${PE.Events.counts(c.is) ? ' ' + c.n : ''}: ` : c.is === 'has' || c.is === 'hasnt' ? `If you ${c.is === 'has' ? 'have' : "don't have"} ${nm(c.key)}: ` : c.is === 'on' || c.is === 'off' ? `If ${nm(c.key)} is ${c.is}: ` : `If ${nm(c.key)} is ${c.is === 'atleast' ? 'at least' : 'below'} ${c.n}: `;
   return w + (e.then.length ? n(e.then.length) : 'nothing') + (c.is !== 'always' ? `, otherwise ${e.else.length ? n(e.else.length) : 'nothing'}` : '') + (e.once ? ', once' : '');
 };
 // EventEdit: a sheet over the screen, drawn again after each change. Every step is a row: what it does, its words or the switch or number it is about, the amount, Up and Delete.
@@ -117,7 +124,7 @@ PE.EventEdit = ({event, list, story, items, itemEdit, done, quiet}) => {
   const num = (v, f, label) => { const i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.step = 1; i.value = v; i.setAttribute('aria-label', label); i.onchange = () => f(Number.isFinite(+i.value) && i.value !== '' ? PE.Story.clampN(+i.value) : 0); return i; };
   const I = () => PE.Items && PE.Items.read(typeof items === 'function' ? items() : items || PE.Items.example()) || [], of = kind => kind === 's' ? L.switches : kind === 'n' ? L.numbers : kind === 'snd' ? (PE.Sound && PE.Sound.all ? PE.Sound.all(PE.Sound.current) : []) : I();
   const keys = kind => { const l = of(kind); return l.length ? l.map(q => [q.id, q.name]) : [['', kind === 's' ? 'No switches yet' : kind === 'n' ? 'No numbers yet' : 'No items yet']]; };
-  const first = kind => of(kind)[0]?.id || '', kindOf = d => /^(on|off)$/.test(d) ? 's' : /^(add|put|atleast|below)$/.test(d) ? 'n' : /^(gain|lose|has|hasnt)$/.test(d) ? 'i' : d === 'sound' ? 'snd' : '';
+  const first = kind => of(kind)[0]?.id || '', kindOf = d => /^(add|put)$/.test(d) ? 'n' : /^(gain|lose)$/.test(d) ? 'i' : d === 'sound' ? 'snd' : PE.Events.keyOf(d);
   function steps(title, l, s) {
     s.append(el('p', 'syshead', title)); if (!l.length) s.append(el('p', 'hint', 'Nothing.'));
     l.forEach((q, i) => {
@@ -146,7 +153,7 @@ PE.EventEdit = ({event, list, story, items, itemEdit, done, quiet}) => {
     s.append(el('p', 'hint', 'An event checks the story, then does its steps in order. For example, a chest: only if the switch Found the key is off, it turns Found the key on and says "A key!"; otherwise it says "Empty." Steps after something is said wait until the player has read it. Words can show where a switch or number stands, or how many of an item you carry: write its name in braces, like {Talks with the keeper}. Steps can also give or take an item, and Only if can ask whether you have one.'));
     const c = el('div', 'setting'), cw = el('div', 'two'); c.append(el('span', '', 'When')); cw.append(pick(PE.Events.IF, E.if.is, v => { E.if.is = v; const k = kindOf(v); E.if.key = !k ? '' : of(k).some(q => q.id === E.if.key) ? E.if.key : first(k); draw(); }, 'Only if'));
     if (E.if.is !== 'always') cw.append(pick(keys(kindOf(E.if.is)), E.if.key, v => { E.if.key = v; }, 'Only if: which'));
-    if (/atleast|below/.test(E.if.is)) cw.append(num(E.if.n, v => { E.if.n = v; }, 'Only if: how much'));
+    if (PE.Events.counts(E.if.is)) cw.append(num(E.if.n, v => { E.if.n = v; }, 'Only if: how much'));
     c.append(cw); s.append(c);
     steps('Then', E.then, s); if (E.if.is !== 'always') steps('Otherwise', E.else, s);
     const o = el('div', 'setting'), ow = el('div', 'two'); o.append(el('span', '', 'Only once')); for (const [v, t] of [[true, 'Yes'], [false, 'No']]) { const b = button(t, () => { E.once = v; draw(); }, 'pb' + (E.once === v ? ' on' : '')); b.setAttribute('aria-pressed', E.once === v); b.setAttribute('aria-label', `Only once: ${t.toLowerCase()}`); ow.append(b); } o.append(ow); s.append(o);
